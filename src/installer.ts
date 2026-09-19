@@ -5,11 +5,16 @@ import { mergeConfig, removeConfig } from "./config.js";
 import { MANIFEST_NAME, type Consumer, type Manifest } from "./types.js";
 
 const CONSUMER_DIRS: Record<Consumer, string> = {
-  codex: ".codex/skills",
+  codex: ".agents/skills",
   pi: ".pi/skills",
   claude: ".claude/skills",
   cursor: ".cursor/skills"
 };
+
+const LEGACY_CODEX_SKILLS = new Set([
+  ".codex/skills/openroad/SKILL.md",
+  ".codex/skills/openroad-next/SKILL.md"
+]);
 
 async function exists(path: string) { try { await access(path); return true; } catch { return false; } }
 
@@ -19,6 +24,10 @@ const ROADMAP_FILE = "openspec/roadmap.md";
 // roadmap guard in remove() matches on Windows, where relative() yields backslashes.
 function manifestPath(root: string, target: string): string {
   return relative(root, target).split(sep).join("/");
+}
+
+function toPosix(file: string): string {
+  return file.split("\\").join("/");
 }
 
 // Exported for tests: the guard that keeps remove() from deleting the roadmap.
@@ -66,6 +75,16 @@ export async function install(root: string, requested?: Consumer[]): Promise<Man
     await mkdir(dirname(destination), { recursive: true });
     await copyFile(join(assetRoot(), "skills", skill, "SKILL.md"), destination);
     files.add(manifestPath(root, destination));
+  }
+  // Current Codex discovers project skills through .agents/skills. Remove only
+  // legacy files that an earlier OpenRoad manifest explicitly claimed, and do
+  // so only after their current replacements have been written successfully.
+  for (const file of prior?.files ?? []) {
+    const normalized = toPosix(file);
+    if (!LEGACY_CODEX_SKILLS.has(normalized)) continue;
+    await rm(join(root, ...normalized.split("/")), { force: true });
+    files.delete(file);
+    files.delete(normalized);
   }
   await mergeConfig(config);
   const manifest: Manifest = { schemaVersion: 1, packageVersion: await packageVersion(), installedAt: prior?.installedAt ?? new Date().toISOString(), consumers, files: [...files].sort() };

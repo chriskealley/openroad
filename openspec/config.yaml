@@ -7,16 +7,19 @@ context: |
   and removal reversible, and maintain Windows and POSIX path compatibility.
   Public CLI output and JSON shapes are compatibility-sensitive interfaces.
   Use the built-in Node test runner and run npm test plus npm run typecheck.
+  Roadmap coordination: read openspec/roadmap.md before proposing, applying, or archiving changes. Multiple changes may be active concurrently; lifecycle Status and active Work state are separate.
 
 rules:
   proposal:
     - State whether the change affects CLI compatibility, managed files, roadmap semantics, or OpenSpec interoperability.
     - Identify migration or rollback behavior for changes to persisted files or public commands.
+    - Link the proposal to exactly one roadmap item and record the OpenSpec change name on that item when work becomes active.
   specs:
     - Describe observable behavior and exit status for every CLI scenario.
     - Include failure and retry behavior for every operation that mutates project files.
   tasks:
     - Include focused unit tests and a packaged CLI smoke test when public behavior changes.
+    - Respect roadmap dependencies and blocked or paused work states; do not treat another active change as preventing concurrent work.
 
 operations:
   apply:
@@ -26,3 +29,4 @@ operations:
   archive:
     guidance:
       - Confirm the linked OpenRoad roadmap item is complete before finalizing a release.
+      - After a successful archive, mark the linked roadmap item done and clear its active Work state; do not change unrelated roadmap items.

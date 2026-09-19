@@ -46,8 +46,8 @@ jobs:
         run: npm pack --pack-destination /tmp
       - name: Install the tarball into a scratch OpenSpec project
         run: |
-          mkdir -p /tmp/proj/openspec/specs /tmp/proj/openspec/changes
-          printf 'schema: spec-driven\ncontext: |\n  Existing project context\n' > /tmp/proj/openspec/config.yaml
+          mkdir -p /tmp/proj
+          npx openspec init /tmp/proj --tools codex,claude,pi --force
           cp /tmp/proj/openspec/config.yaml /tmp/config.before.yaml
           cd /tmp/proj
           npm init -y
@@ -55,7 +55,8 @@ jobs:
       - name: Exercise the full lifecycle
         working-directory: /tmp/proj
         run: |
-          npx openroad init --tools claude
+          npx openspec doctor --json
+          npx openroad init --tools codex,claude,pi
           npx openroad doctor
           npx openroad update
           npx openroad doctor
