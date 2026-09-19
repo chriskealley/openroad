@@ -1,0 +1,28 @@
+schema: spec-driven
+
+context: |
+  OpenRoad is a TypeScript ESM CLI for Node.js 22 and later. It adds roadmap
+  coordination to OpenSpec projects without modifying OpenSpec-generated files.
+  Preserve user-authored Markdown and YAML wherever possible, keep installation
+  and removal reversible, and maintain Windows and POSIX path compatibility.
+  Public CLI output and JSON shapes are compatibility-sensitive interfaces.
+  Use the built-in Node test runner and run npm test plus npm run typecheck.
+
+rules:
+  proposal:
+    - State whether the change affects CLI compatibility, managed files, roadmap semantics, or OpenSpec interoperability.
+    - Identify migration or rollback behavior for changes to persisted files or public commands.
+  specs:
+    - Describe observable behavior and exit status for every CLI scenario.
+    - Include failure and retry behavior for every operation that mutates project files.
+  tasks:
+    - Include focused unit tests and a packaged CLI smoke test when public behavior changes.
+
+operations:
+  apply:
+    guidance:
+      - Preserve unrelated user edits and avoid adding runtime dependencies without a clear need.
+      - Run npm test and npm run typecheck before declaring implementation complete.
+  archive:
+    guidance:
+      - Confirm the linked OpenRoad roadmap item is complete before finalizing a release.
