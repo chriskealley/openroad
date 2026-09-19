@@ -48,7 +48,7 @@ If npm reports a permissions error during global installation, configure an npm-
 
 ## What installation changes
 
-If `--tools` is omitted, the CLI detects existing `.codex`, `.pi`, `.claude`, and `.cursor` directories. It then:
+If `--tools` is omitted, the CLI detects existing `.agents`, `.pi`, `.claude`, and `.cursor` directories. Codex uses the shared `.agents/skills` location. It then:
 
 - Creates `openspec/roadmap.md` if it does not already exist.
 - Installs the `openroad` and `openroad-next` skills for each selected tool.

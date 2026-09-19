@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, access } from "node:fs/promises";
+import { mkdtemp, readFile, access, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { install, isRoadmapEntry, readManifest, remove } from "../src/installer.js";
@@ -15,7 +15,7 @@ test("installs roadmap, requested skills, manifest, and merges config", async ()
   assert.deepEqual(manifest.consumers, ["codex", "pi"]);
   assert.equal(manifest.packageVersion, packageJson.version);
   await access(join(root, "openspec/roadmap.md"));
-  await access(join(root, ".codex/skills/openroad-next/SKILL.md"));
+  await access(join(root, ".agents/skills/openroad-next/SKILL.md"));
   const config = await readFile(join(root, "openspec/config.yaml"), "utf8");
   assert.match(config, /Existing project context/);
   assert.ok(config.includes(CONTEXT_LINE));
@@ -68,4 +68,75 @@ test("the roadmap guard matches both separator styles", () => {
   assert.ok(isRoadmapEntry("openspec\\roadmap.md"));
   assert.ok(!isRoadmapEntry("openspec/specs/roadmap.md"));
   assert.ok(!isRoadmapEntry(".claude/skills/openroad/SKILL.md"));
+});
+
+test("installs Codex skills in the current shared agent directory", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-"));
+  await makeOpenSpec(root);
+  await mkdir(join(root, ".agents/skills/openspec-propose"), { recursive: true });
+  const sibling = join(root, ".agents/skills/openspec-propose/SKILL.md");
+  await writeFile(sibling, "OpenSpec owned\n");
+
+  const manifest = await install(root, ["codex"]);
+
+  await access(join(root, ".agents/skills/openroad/SKILL.md"));
+  await access(join(root, ".agents/skills/openroad-next/SKILL.md"));
+  assert.equal(await readFile(sibling, "utf8"), "OpenSpec owned\n");
+  assert.ok(manifest.files.includes(".agents/skills/openroad/SKILL.md"));
+  assert.ok(!manifest.files.some(file => file.startsWith(".codex/skills/")));
+
+  await remove(root);
+  assert.equal(await readFile(sibling, "utf8"), "OpenSpec owned\n");
+  await assert.rejects(access(join(root, ".agents/skills/openroad/SKILL.md")));
+});
+
+test("migrates only manifest-owned legacy Codex skills after replacements exist", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-"));
+  await makeOpenSpec(root);
+  for (const skill of ["openroad", "openroad-next"]) {
+    const path = join(root, ".codex/skills", skill, "SKILL.md");
+    await mkdir(join(path, ".."), { recursive: true });
+    await writeFile(path, "legacy\n");
+  }
+  const unrelated = join(root, ".codex/skills/user-owned/SKILL.md");
+  await mkdir(join(unrelated, ".."), { recursive: true });
+  await writeFile(unrelated, "keep\n");
+  await writeFile(join(root, ".openroad.json"), JSON.stringify({
+    schemaVersion: 1,
+    packageVersion: "0.1.1",
+    installedAt: "2026-09-19T00:00:00.000Z",
+    consumers: ["codex"],
+    files: [
+      "openspec/roadmap.md",
+      ".codex/skills/openroad/SKILL.md",
+      ".codex/skills/openroad-next/SKILL.md"
+    ]
+  }));
+
+  const manifest = await install(root);
+
+  await assert.rejects(access(join(root, ".codex/skills/openroad/SKILL.md")));
+  await assert.rejects(access(join(root, ".codex/skills/openroad-next/SKILL.md")));
+  assert.equal(await readFile(unrelated, "utf8"), "keep\n");
+  await access(join(root, ".agents/skills/openroad/SKILL.md"));
+  assert.ok(!manifest.files.some(file => file.startsWith(".codex/skills/")));
+});
+
+test("keeps legacy Codex skills when writing replacements fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-"));
+  await makeOpenSpec(root);
+  const legacy = join(root, ".codex/skills/openroad/SKILL.md");
+  await mkdir(join(legacy, ".."), { recursive: true });
+  await writeFile(legacy, "legacy\n");
+  await writeFile(join(root, ".agents"), "blocks directory creation\n");
+  await writeFile(join(root, ".openroad.json"), JSON.stringify({
+    schemaVersion: 1,
+    packageVersion: "0.1.1",
+    installedAt: "2026-09-19T00:00:00.000Z",
+    consumers: ["codex"],
+    files: ["openspec/roadmap.md", ".codex/skills/openroad/SKILL.md"]
+  }));
+
+  await assert.rejects(install(root));
+  assert.equal(await readFile(legacy, "utf8"), "legacy\n");
 });

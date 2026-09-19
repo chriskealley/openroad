@@ -1,0 +1,45 @@
+# Spec Delta
+
+## Purpose
+
+Defines how OpenRoad installs, refreshes, migrates, and removes project-local skills for supported coding agents without disturbing unrelated files.
+
+## ADDED Requirements
+
+### Requirement: Install skills in current agent locations
+OpenRoad SHALL install both bundled OpenRoad skills into `.agents/skills` for Codex, `.claude/skills` for Claude, and `.pi/skills` for Pi when those consumers are requested.
+
+#### Scenario: Explicit multi-agent installation
+- **WHEN** a user runs `openroad init --tools codex,claude,pi` in an initialized OpenSpec project
+- **THEN** both OpenRoad skills exist in each agent's current project-local skill directory
+- **THEN** the command exits successfully and records every installed file in the manifest
+
+#### Scenario: Automatic consumer detection
+- **WHEN** no `--tools` option is supplied and one or more supported agent roots already exist
+- **THEN** OpenRoad installs skills for every detected supported consumer
+
+### Requirement: Migrate managed legacy Codex skills
+OpenRoad SHALL replace manifest-managed Codex skills from the legacy `.codex/skills` directory with equivalent skills in `.agents/skills` during an update.
+
+#### Scenario: Updating an earlier Codex installation
+- **WHEN** the existing manifest records OpenRoad skills under `.codex/skills`
+- **THEN** OpenRoad writes their replacements under `.agents/skills`
+- **THEN** OpenRoad removes only the legacy skill files recorded in its manifest
+- **THEN** the updated manifest records the current paths and no longer records the legacy paths
+
+#### Scenario: Migration fails before replacement is written
+- **WHEN** OpenRoad cannot write the current Codex replacement skill
+- **THEN** it exits unsuccessfully without deleting the manifest-managed legacy skill
+
+### Requirement: Preserve files owned by other tools and users
+OpenRoad SHALL remove only paths recorded as managed OpenRoad files and SHALL preserve unrelated files that share an agent skill directory.
+
+#### Scenario: Removing a multi-agent installation
+- **WHEN** a user runs `openroad remove`
+- **THEN** managed OpenRoad skill files are removed from all recorded consumers
+- **THEN** OpenSpec-generated and user-authored sibling skills remain unchanged
+- **THEN** the roadmap remains preserved
+
+#### Scenario: Retrying installation or update
+- **WHEN** initialization or update is repeated for the same consumers
+- **THEN** OpenRoad refreshes its managed skills without duplicating manifest entries or altering unrelated files
