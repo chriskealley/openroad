@@ -2,6 +2,20 @@
 
 All notable changes to OpenRoad are documented here.
 
+## [0.2.0] - 2026-09-19
+
+### Added
+
+- Add `openroad next --json` for deterministic, read-only eligible-work selection.
+- Add `openroad start <id> --change <name> --json` for locked, atomic roadmap transitions that link existing OpenSpec changes.
+- Add schema-versioned JSON success and failure envelopes for agent and script integration.
+- Add idempotent start retries and structured diagnostics for unmet preconditions and lock contention.
+
+### Changed
+
+- Reject duplicate roadmap fields, reused change links, and change links on invalid lifecycle states.
+- Update OpenRoad skills to use CLI-owned selection and start transitions.
+
 ## [0.1.2] - 2026-09-19
 
 ### Fixed

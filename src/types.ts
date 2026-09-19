@@ -20,3 +20,22 @@ export interface RoadmapItem {
   dependsOn: string[];
   blockedBy?: string;
 }
+
+export interface StatusDiagnostic {
+  severity: "info" | "error";
+  code: string;
+  message: string;
+  target?: string;
+}
+
+export interface NextResult {
+  schemaVersion: 1;
+  root: string;
+  item: RoadmapItem | null;
+  status: StatusDiagnostic[];
+}
+
+export interface StartResult extends NextResult {
+  change: { name: string; path: string } | null;
+  changed: boolean;
+}

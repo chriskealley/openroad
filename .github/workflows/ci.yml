@@ -55,9 +55,14 @@ jobs:
       - name: Exercise the full lifecycle
         working-directory: /tmp/proj
         run: |
-          npx openspec doctor --json
+          "$GITHUB_WORKSPACE/node_modules/.bin/openspec" doctor --json
           npx openroad init --tools codex,claude,pi
           npx openroad doctor
+          sed -i 's/\*\*Status:\*\* planned/**Status:** ready/' openspec/roadmap.md
+          "$GITHUB_WORKSPACE/node_modules/.bin/openspec" new change smoke-change --json
+          npx openroad next --json
+          npx openroad start RM-001 --change smoke-change --json
+          npx openroad start RM-001 --change smoke-change --json
           npx openroad update
           npx openroad doctor
           npx openroad remove

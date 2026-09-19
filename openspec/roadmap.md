@@ -32,8 +32,9 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 
 ### RM-003 — Add agent-facing JSON workflow commands
 
-**Status:** ready
+**Status:** done
 **Priority:** 30
+**Change:** add-json-roadmap-workflow
 **Depends on:** RM-002
 
 `openroad next --json` deterministically selects eligible work and `openroad start <id> --change <name> --json` safely links an existing OpenSpec change using a stable machine-readable contract.

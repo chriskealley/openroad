@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageVersion": "0.1.2",
+  "packageVersion": "0.2.0",
   "installedAt": "2026-09-19T08:07:59.222Z",
   "consumers": [
     "codex",
