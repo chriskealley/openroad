@@ -1,0 +1,71 @@
+# roadmap-workflow-cli Specification
+
+## Purpose
+Defines stable human and machine interfaces for selecting eligible roadmap work and safely linking it to an existing OpenSpec change.
+
+## Requirements
+
+### Requirement: Select the next eligible roadmap item
+The `openroad next` command SHALL validate the roadmap and select the ready item with the lowest numeric priority whose dependencies are all done, breaking ties by roadmap ID, without modifying project files.
+
+#### Scenario: Eligible item is selected
+- **WHEN** one or more roadmap items are ready with all dependencies done
+- **THEN** the command reports the highest-ranked eligible item
+- **THEN** existing active, blocked, or paused items do not prevent selection
+- **THEN** the command exits with status 0
+
+#### Scenario: No item is eligible
+- **WHEN** no ready roadmap item has all dependencies done
+- **THEN** the command reports no selected item and diagnostics explaining the absence of eligible work
+- **THEN** the command exits with status 0
+- **THEN** no project file is modified
+
+#### Scenario: Roadmap is invalid
+- **WHEN** roadmap validation fails
+- **THEN** the command reports structured validation diagnostics
+- **THEN** the command exits with a non-zero status
+- **THEN** no project file is modified
+
+### Requirement: Start an eligible roadmap item
+The `openroad start <roadmap-id> --change <name>` command SHALL link an existing active OpenSpec change to an eligible ready roadmap item and transition that item to active with work state available.
+
+#### Scenario: Eligible item and change exist
+- **WHEN** the requested item is ready, all its dependencies are done, the change name is valid and unused, and `openspec/changes/<name>` exists
+- **THEN** only that item's status fields are updated to active, available, and the requested change
+- **THEN** unrelated roadmap content is preserved
+- **THEN** the command exits with status 0
+
+#### Scenario: Identical start is retried
+- **WHEN** the item is already active with the requested change
+- **THEN** the command succeeds as a no-op and reports that no mutation occurred
+
+#### Scenario: Start precondition fails
+- **WHEN** the item is missing, not eligible, linked to another change, the requested change is missing or invalid, or the roadmap is invalid
+- **THEN** the command reports a specific diagnostic and exits with a non-zero status
+- **THEN** the roadmap remains byte-identical
+
+#### Scenario: Concurrent starts contend
+- **WHEN** multiple start operations attempt to mutate the same roadmap concurrently
+- **THEN** at most one operation holds the roadmap mutation lock
+- **THEN** every losing operation exits non-zero without overwriting the winner's update
+
+### Requirement: Provide a stable JSON contract
+The `--json` option on `next` and `start` SHALL write exactly one JSON document to standard output for both success and failure, with no human-oriented text mixed into standard output.
+
+#### Scenario: JSON success
+- **WHEN** a JSON-mode command succeeds
+- **THEN** output contains `schemaVersion`, `root`, the selected or updated `item`, and a `status` array
+- **THEN** start output also contains the linked change and whether the roadmap changed
+
+#### Scenario: JSON failure
+- **WHEN** a JSON-mode command fails
+- **THEN** output contains the same stable envelope with a null item and at least one error diagnostic
+- **THEN** the process exits non-zero
+
+### Requirement: Reject ambiguous roadmap state
+Roadmap validation SHALL reject duplicate fields within an item, change names linked from more than one item, and change links on lifecycle states where no OpenSpec change may exist.
+
+#### Scenario: Ambiguous fields or links are present
+- **WHEN** a roadmap contains a duplicate field, reused change name, or a change on a planned, ready, or cancelled item
+- **THEN** doctor, next, and start report validation failure
+- **THEN** no start mutation occurs

@@ -64,9 +64,13 @@ openroad init
 openroad update
 openroad doctor
 openroad remove
+openroad next --json
+openroad start RM-004 --change add-example-outcome --json
 ```
 
 All commands accept `--root <path>`; the default is the current directory. `init` and `update` accept `--tools <comma-separated-list>` using any combination of `codex`, `pi`, `claude`, and `cursor`.
+
+`next` validates the roadmap and reports the highest-priority eligible ready item without changing any files. `start` links an existing local OpenSpec change, then atomically transitions an eligible item to `active` with work state `available`. Repeating the same start is a successful no-op. In `--json` mode, both success and failure emit exactly one schema-versioned JSON document for agents and scripts.
 
 ## Roadmap semantics
 

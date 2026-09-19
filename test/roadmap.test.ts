@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eligibleReadyItems, parseRoadmap } from "../src/roadmap.js";
+import { activateRoadmapItem, eligibleReadyItems, parseRoadmap } from "../src/roadmap.js";
 
 test("validates separate lifecycle and work state", () => {
   const valid = parseRoadmap(`### RM-001 — Active\n\n**Status:** active\n**Work state:** blocked\n**Priority:** 1\n**Change:** active-one\n**Depends on:**\n`);
@@ -80,4 +80,37 @@ test("the shipped roadmap template validates cleanly", async () => {
   const { errors, items } = await validateRoadmap(join(process.cwd(), "templates/roadmap.md"));
   assert.deepEqual(errors, []);
   assert.deepEqual(items.map(item => item.id), ["RM-001"]);
+});
+
+test("rejects ambiguous fields and change links", () => {
+  const { errors } = parseRoadmap(`
+### RM-001 — First
+**Status:** active
+**Status:** active
+**Work state:** available
+**Priority:** 1
+**Change:** shared-change
+
+### RM-002 — Second
+**Status:** done
+**Priority:** 2
+**Change:** shared-change
+
+### RM-003 — Premature link
+**Status:** ready
+**Priority:** 3
+**Change:** not-started
+`);
+  assert.match(errors.join("\n"), /duplicate Status field/);
+  assert.match(errors.join("\n"), /already linked to RM-001/);
+  assert.match(errors.join("\n"), /only valid for active or done/);
+});
+
+test("activates only the selected item and preserves comments and CRLF", () => {
+  const source = "# Roadmap\r\n\r\n<!-- ### RM-999 — Example\r\n**Status:** ready\r\n -->\r\n### RM-004 — Selected\r\n\r\n**Status:** ready\r\n**Priority:** 10\r\n**Depends on:**\r\n\r\nKeep this prose.\r\n";
+  const updated = activateRoadmapItem(source, "RM-004", "selected-change");
+  assert.match(updated, /\*\*Status:\*\* active\r\n\*\*Work state:\*\* available/);
+  assert.match(updated, /\*\*Priority:\*\* 10\r\n\*\*Change:\*\* selected-change/);
+  assert.match(updated, /<!-- ### RM-999 — Example\r\n\*\*Status:\*\* ready/);
+  assert.match(updated, /Keep this prose\.\r\n$/);
 });
