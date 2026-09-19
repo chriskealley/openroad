@@ -1,6 +1,6 @@
 {
   "name": "@chriskealley/openroad",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A roadmap companion for OpenSpec projects",
   "author": "Chris Kealley",
   "type": "module",
