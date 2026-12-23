@@ -95,7 +95,7 @@ npm test
 | `npm test` | Build, then run the suite with the Node test runner |
 | `npm run typecheck` | Type-check without emitting output |
 
-OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated Codex workflow skills live in `.agents/skills/` and should be refreshed with `openspec update` after upgrading OpenSpec.
+OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated OpenSpec workflow skills live in `.agents/skills/`, which Codex and Pi read directly; `.claude/skills/` holds symlinks to them. Refresh them with `openspec update` after upgrading OpenSpec. On Windows, clone with `git clone -c core.symlinks=true` and Developer Mode enabled, or run `openspec update` to replace the links with copies.
 
 Sources live in [src/](src/); `cli.ts` handles argument parsing, `installer.ts` manages the managed-file lifecycle and `.openroad.json` manifest, `config.ts` merges and removes the OpenSpec `config.yaml` guidance, and `roadmap.ts` parses and validates `roadmap.md`. The roadmap template shipped to new projects is [templates/roadmap.md](templates/roadmap.md), and the agent skills are in [skills/](skills/).
 
