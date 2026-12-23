@@ -6,7 +6,7 @@ A companion CLI that connects a project-level roadmap to [OpenSpec](https://open
 
 - Node.js 22 or later, with npm and `npx` available.
 - An existing project initialized with OpenSpec. The project must contain `openspec/config.yaml`, `openspec/specs/`, and `openspec/changes/`.
-- At least one supported agent/tool if you want skills installed automatically: Codex, Pi, Claude, or Cursor.
+- At least one supported agent/tool if you want skills installed: Codex, Pi, Claude, or Cursor.
 - Write access to the target project. A global installation may also require permission to write to npm's global package directory.
 
 Initialize OpenSpec in the target project before installing this integration:
@@ -48,7 +48,11 @@ If npm reports a permissions error during global installation, configure an npm-
 
 ## What installation changes
 
-If `--tools` is omitted, the CLI detects existing `.agents`, `.pi`, `.claude`, and `.cursor` directories. Codex uses the shared `.agents/skills` location. It then:
+If `--tools` is omitted, the CLI detects existing `.agents`, `.pi`, `.claude`, and `.cursor` directories. Codex uses the shared `.agents/skills` location. OpenSpec 2.1 and later installs its own skills in your home directory by default, so a new project often has none of these directories. If none are found, `init` changes nothing and exits with an error asking for `--tools`. Use `--tools none` to install the roadmap and config guidance without any skills. Future updates preserve that choice until you select an agent.
+
+If an existing OpenRoad manifest lists zero agents, run `openroad update --tools none` once to keep the project roadmap-only, or run `openroad update --tools <list>` to install skills. For a project with managed skills, run `openroad remove` before switching to `--tools none`. Removal preserves the roadmap.
+
+The CLI then:
 
 - Creates `openspec/roadmap.md` if it does not already exist.
 - Installs the `openroad` and `openroad-next` skills for each selected tool.

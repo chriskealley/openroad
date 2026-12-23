@@ -65,3 +65,12 @@ When a crashed `openroad start` leaves `.openroad.lock` behind, the error and RE
 **Depends on:** RM-003
 
 `openroad finish <id> --json` safely marks an active item done once its linked OpenSpec change is archived, so completing roadmap work no longer requires a manual Markdown edit.
+
+### RM-007 — Stop init from succeeding without installing skills
+
+**Status:** done
+**Priority:** 70
+**Change:** require-agents-on-install
+**Depends on:** RM-002
+
+`openroad init` and `openroad update` exit non-zero without changing files when no agents are selected or detected, and `openroad doctor` reports existing installations that have none. `--tools none` explicitly installs the roadmap without skills.

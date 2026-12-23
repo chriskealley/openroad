@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +27,70 @@ function cli(root: string, ...args: string[]) {
     encoding: "utf8"
   });
 }
+
+test("init without agents exits non-zero and succeeds once --tools is given", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-cli-"));
+  await makeOpenSpec(root);
+  const failed = cli(root, "init");
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stdout, "");
+  assert.match(failed.stderr, /openroad init --tools <list>/);
+  const retry = cli(root, "init", "--tools", "claude");
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.stdout, "Installed OpenRoad for claude.\n");
+});
+
+test("doctor and update report an existing installation without agents until update --tools repairs it", async () => {
+  const root = await makeInstalledProject();
+  for (const command of ["doctor", "update"]) {
+    const result = cli(root, command);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /openroad update --tools <list>/);
+  }
+  const repaired = cli(root, "update", "--tools", "codex");
+  assert.equal(repaired.status, 0, repaired.stderr);
+  const healthy = cli(root, "doctor");
+  assert.equal(healthy.status, 0, healthy.stderr);
+});
+
+test("--tools none installs the roadmap without skills and stays that way until tools are given", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-cli-"));
+  await makeOpenSpec(root);
+  await mkdir(join(root, ".claude"));
+  const init = cli(root, "init", "--tools", "none");
+  assert.equal(init.status, 0, init.stderr);
+  assert.equal(init.stdout, "Installed OpenRoad without skills.\n");
+  assert.ok(existsSync(join(root, "openspec/roadmap.md")));
+  // The existing .claude directory must not be picked up by later detection.
+  assert.equal(cli(root, "update").stdout, "Updated OpenRoad without skills.\n");
+  assert.ok(!existsSync(join(root, ".claude/skills")));
+  assert.equal(cli(root, "doctor").status, 0);
+
+  assert.equal(cli(root, "update", "--tools", "claude").stdout, "Updated OpenRoad for claude.\n");
+  assert.ok(existsSync(join(root, ".claude/skills/openroad/SKILL.md")));
+  assert.ok(!("roadmapOnly" in JSON.parse(readFileSync(join(root, ".openroad.json"), "utf8"))));
+});
+
+test("--tools none is rejected with other tools or over installed skills", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-cli-"));
+  await makeOpenSpec(root);
+  const mixed = cli(root, "init", "--tools", "none,claude");
+  assert.equal(mixed.status, 1);
+  assert.match(mixed.stderr, /cannot be combined/);
+  assert.equal(cli(root, "init", "--tools", "claude").status, 0);
+  const before = readFileSync(join(root, ".openroad.json"), "utf8");
+  const conflicting = cli(root, "update", "--tools", "none");
+  assert.equal(conflicting.status, 1);
+  assert.match(conflicting.stderr, /already installed for claude.*openroad remove/);
+  assert.equal(readFileSync(join(root, ".openroad.json"), "utf8"), before);
+  assert.ok(existsSync(join(root, ".claude/skills/openroad/SKILL.md")));
+});
+
+test("update --tools none accepts an existing installation without agents", async () => {
+  const root = await makeInstalledProject();
+  assert.equal(cli(root, "update", "--tools", "none").status, 0);
+  assert.equal(cli(root, "doctor").status, 0);
+});
 
 test("next emits one machine-readable JSON document", async () => {
   const root = await makeInstalledProject();

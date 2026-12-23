@@ -7,6 +7,7 @@ All notable changes to OpenRoad are documented here.
 ### Added
 
 - Add `openroad finish <id> --json` to mark an active item done once its linked OpenSpec change is archived, with the same locking, retry, and JSON behavior as `start`.
+- Add `--tools none` to `openroad init` and `openroad update` to install the roadmap and config guidance without skills.
 
 ### Changed
 
@@ -18,6 +19,8 @@ All notable changes to OpenRoad are documented here.
 
 - Make `openroad doctor` fail when installed skills or config guidance are missing, or an active item links to a missing OpenSpec change. It now reports all problems in one run.
 - Explain how to clear a stale `.openroad.lock` when `openroad start` or `openroad finish` reports `roadmap_locked`, including the recorded PID and creation time, and document the recovery steps in the README.
+- Make `openroad init` and `openroad update` exit non-zero, without changing any files, when no agents are selected or detected. They previously reported success without installing any skills, which is the default outcome in a new project with OpenSpec 2.1 or later.
+- Make `openroad doctor` report an installation that has no agents, unless it was set up with `--tools none`.
 
 ## [0.2.0] - 2026-09-19
 

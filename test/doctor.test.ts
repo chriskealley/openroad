@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -121,4 +121,18 @@ test("update repairs a config with an empty context and sequence", async () => {
   assert.match(doctor(root).stderr, /guidance is missing from rules\.proposal; run `openroad update`/);
   await install(root);
   assert.equal(doctor(root).status, 0);
+});
+
+test("doctor reports missing agents together with config and roadmap problems", async () => {
+  const root = await makeProject();
+  const manifestPath = join(root, ".openroad.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  await writeFile(manifestPath, JSON.stringify({ ...manifest, consumers: [], files: ["openspec/roadmap.md"] }));
+  await makeOpenSpec(root);
+  await writeFile(join(root, "openspec/roadmap.md"), ACTIVE);
+  const result = doctor(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /- No agents selected or detected.*openroad update --tools <list>/);
+  assert.match(result.stderr, /guidance is missing from context/);
+  assert.match(result.stderr, /RM-001: active item is linked to missing OpenSpec change linked-change/);
 });

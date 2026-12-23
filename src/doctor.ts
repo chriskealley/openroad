@@ -1,7 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { checkGuidance } from "./config.js";
-import { expectedSkillFiles } from "./installer.js";
+import { expectedSkillFiles, noAgentsMessage } from "./installer.js";
 import { parseRoadmap } from "./roadmap.js";
 import type { Manifest, RoadmapItem } from "./types.js";
 import { changeNameProblem, findChange } from "./workflow.js";
@@ -18,6 +18,7 @@ async function isFile(path: string): Promise<boolean> {
 
 async function checkInstallation(root: string, manifest: Manifest): Promise<string[]> {
   const problems: string[] = [];
+  if (!manifest.consumers.length && !manifest.roadmapOnly) problems.push(noAgentsMessage("update"));
   for (const file of expectedSkillFiles(manifest)) {
     if (!await isFile(join(root, file))) problems.push(`${file}: installed skill is missing; run \`openroad update\``);
   }

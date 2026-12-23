@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, access, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, access, mkdir, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { install, isRoadmapEntry, readManifest, remove } from "../src/installer.js";
@@ -139,4 +139,27 @@ test("keeps legacy Codex skills when writing replacements fails", async () => {
 
   await assert.rejects(install(root));
   assert.equal(await readFile(legacy, "utf8"), "legacy\n");
+});
+
+test("refuses to install without agents and leaves the project untouched", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-"));
+  await makeOpenSpec(root);
+  const configPath = join(root, "openspec/config.yaml");
+  const before = await readFile(configPath, "utf8");
+
+  await assert.rejects(install(root), /openroad init --tools <list>.*codex, pi, claude, cursor/);
+
+  assert.equal(await readFile(configPath, "utf8"), before);
+  assert.deepEqual(await readdir(root), ["openspec"]);
+  await assert.rejects(access(join(root, "openspec/roadmap.md")));
+});
+
+test("installs for every agent detected in the project", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-"));
+  await makeOpenSpec(root);
+  await mkdir(join(root, ".agents"));
+  await mkdir(join(root, ".claude"));
+  assert.deepEqual((await install(root)).consumers, ["codex", "claude"]);
+  await access(join(root, ".agents/skills/openroad/SKILL.md"));
+  await access(join(root, ".claude/skills/openroad-next/SKILL.md"));
 });
