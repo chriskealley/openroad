@@ -83,6 +83,21 @@ async function replaceFile(path: string, source: string): Promise<void> {
   }
 }
 
+async function lockedMessage(lockPath: string): Promise<string> {
+  let owner: { pid?: unknown; createdAt?: unknown } | null = null;
+  try {
+    owner = JSON.parse(await readFile(lockPath, "utf8"));
+  } catch {
+    // A crash before the owner is recorded leaves an empty lock; the generic advice below covers it.
+  }
+  const held = `Another OpenRoad mutation holds ${lockPath}`;
+  if (!Number.isInteger(owner?.pid)) {
+    return `${held} (owner not recorded). If no openroad start is running for this project, delete that file and run the command again.`;
+  }
+  const created = typeof owner?.createdAt === "string" ? `, created ${owner.createdAt}` : "";
+  return `${held} (PID ${owner?.pid}${created}). Wait for that process to finish, then try again. If PID ${owner?.pid} is no longer a running openroad process, delete that file and run the command again.`;
+}
+
 export async function startRoadmapItem(projectRoot: string, id: string, changeName: string): Promise<StartResult> {
   const root = resolve(projectRoot);
   const lockPath = join(root, ".openroad.lock");
@@ -91,7 +106,7 @@ export async function startRoadmapItem(projectRoot: string, id: string, changeNa
     lock = await open(lockPath, "wx");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw failure("roadmap_locked", `Another OpenRoad mutation holds ${lockPath}`, lockPath);
+      throw failure("roadmap_locked", await lockedMessage(lockPath), lockPath);
     }
     throw failure("lock_failed", `Could not lock the roadmap: ${String(error)}`, lockPath);
   }

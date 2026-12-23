@@ -87,7 +87,10 @@ test("start refuses an existing mutation lock without changing the roadmap", asy
   const before = await readFile(join(root, "openspec/roadmap.md"), "utf8");
   await assert.rejects(startRoadmapItem(root, "RM-004", "selected-change"), (error: WorkflowError) => {
     assert.equal(error.status[0].code, "roadmap_locked");
+    assert.match(error.status[0].message, /owner not recorded/);
+    assert.match(error.status[0].message, /delete that file and run the command again/);
     return true;
   });
   assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), before);
+  assert.equal(await readFile(join(root, ".openroad.lock"), "utf8"), "held\n");
 });

@@ -2,6 +2,12 @@
 
 All notable changes to OpenRoad are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Explain how to clear a stale `.openroad.lock` when `openroad start` reports `roadmap_locked`, including the recorded PID and creation time, and document the recovery steps in the README.
+
 ## [0.2.0] - 2026-09-19
 
 ### Added

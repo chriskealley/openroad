@@ -72,6 +72,16 @@ All commands accept `--root <path>`; the default is the current directory. `init
 
 `next` validates the roadmap and reports the highest-priority eligible ready item without changing any files. `start` links an existing local OpenSpec change, then atomically transitions an eligible item to `active` with work state `available`. Repeating the same start is a successful no-op. In `--json` mode, both success and failure emit exactly one schema-versioned JSON document for agents and scripts.
 
+### Recovering from a stale lock
+
+`start` holds `.openroad.lock` in the project root while it edits the roadmap and removes it when it finishes. If `start` is killed or crashes, the lock stays behind and later starts fail with `roadmap_locked`. OpenRoad never deletes an existing lock itself, because it could belong to a running process. To recover:
+
+1. Take the PID from the error message, or from `.openroad.lock`. On the machine or container that ran `start`, check whether it is still an OpenRoad process: `ps -p <pid> -o args=` on macOS and Linux, or `tasklist /FI "PID eq <pid>"` on Windows.
+2. If it is still running, wait for it to finish and run your command again.
+3. If it is gone, or the PID now belongs to an unrelated program, delete `.openroad.lock` and run your command again. If no PID was recorded, first make sure no `openroad start` is running for the project.
+
+The roadmap is replaced atomically, so a crash leaves either the old or the new version, never a partial one. It may also leave an `openspec/.roadmap.md.*.tmp` file, which is safe to delete once no `start` is running. Repeating a start that had already been applied is a no-op.
+
 ## Roadmap semantics
 
 Lifecycle statuses are `planned`, `ready`, `active`, `done`, and `cancelled`. Only active items have a work state: `available`, `blocked`, or `paused`. Multiple items may be active simultaneously. `openroad-next` selects the eligible ready item with the lowest numeric priority, after checking dependencies, regardless of other blocked or paused active work.

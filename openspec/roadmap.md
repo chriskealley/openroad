@@ -38,3 +38,12 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 **Depends on:** RM-002
 
 `openroad next --json` deterministically selects eligible work and `openroad start <id> --change <name> --json` safely links an existing OpenSpec change using a stable machine-readable contract.
+
+### RM-005 — Explain stale lock recovery
+
+**Status:** done
+**Priority:** 50
+**Change:** explain-stale-lock-recovery
+**Depends on:** RM-003
+
+When a crashed `openroad start` leaves `.openroad.lock` behind, the error and README tell users how to check the recorded process and clear the lock safely. OpenRoad never deletes an existing lock itself.
