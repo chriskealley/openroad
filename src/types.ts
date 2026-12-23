@@ -41,3 +41,6 @@ export interface StartResult extends NextResult {
   change: { name: string; path: string } | null;
   changed: boolean;
 }
+
+/** `change.path` is the archived change directory; `change` is null when a done item has none. */
+export type FinishResult = StartResult;

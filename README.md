@@ -70,23 +70,28 @@ openroad doctor
 openroad remove
 openroad next --json
 openroad start RM-004 --change add-example-outcome --json
+openroad finish RM-004 --json
 ```
 
 All commands accept `--root <path>`; the default is the current directory. `init` and `update` accept `--tools <comma-separated-list>` using any combination of `codex`, `pi`, `claude`, and `cursor`.
 
 `doctor` checks that the installed skills and config guidance are present, the roadmap is valid and free of dependency cycles, and every active item links to an existing OpenSpec change. It lists every problem it finds and exits non-zero, without changing any files. `openroad update` restores missing skills and guidance.
 
-`next` validates the roadmap and reports the highest-priority eligible ready item without changing any files. `start` links an existing local OpenSpec change, then atomically transitions an eligible item to `active` with work state `available`. Repeating the same start is a successful no-op. In `--json` mode, both success and failure emit exactly one schema-versioned JSON document for agents and scripts.
+`next` validates the roadmap and reports the highest-priority eligible ready item without changing any files. `start` links an existing local OpenSpec change, then atomically transitions an eligible item to `active` with work state `available`. Repeating the same start is a successful no-op.
+
+`finish` marks an active item `done` and removes its work state. Run it after archiving the linked OpenSpec change: it refuses while the change is still open or when no matching archive exists under `openspec/changes/archive/`. It accepts any work state, because the archive is the evidence that the work is complete. Repeating it on a done item is a successful no-op.
+
+`start` and `finish` share one lock, `.openroad.lock`, and fail immediately if another mutation holds it. In `--json` mode, both success and failure emit exactly one schema-versioned JSON document for agents and scripts.
 
 ### Recovering from a stale lock
 
-`start` holds `.openroad.lock` in the project root while it edits the roadmap and removes it when it finishes. If `start` is killed or crashes, the lock stays behind and later starts fail with `roadmap_locked`. OpenRoad never deletes an existing lock itself, because it could belong to a running process. To recover:
+`start` and `finish` hold `.openroad.lock` in the project root while they edit the roadmap and remove it afterwards. If either is killed or crashes, the lock stays behind and later runs of both commands fail with `roadmap_locked`. OpenRoad never deletes an existing lock itself, because it could belong to a running process. To recover:
 
-1. Take the PID from the error message, or from `.openroad.lock`. On the machine or container that ran `start`, check whether it is still an OpenRoad process: `ps -p <pid> -o args=` on macOS and Linux, or `tasklist /FI "PID eq <pid>"` on Windows.
+1. Take the PID from the error message, or from `.openroad.lock`. On the machine or container that ran the command, check whether it is still an OpenRoad process: `ps -p <pid> -o args=` on macOS and Linux, or `tasklist /FI "PID eq <pid>"` on Windows.
 2. If it is still running, wait for it to finish and run your command again.
-3. If it is gone, or the PID now belongs to an unrelated program, make sure nobody else is running or recovering `openroad start` for this project, then delete `.openroad.lock` and run your command again. If no PID was recorded, make the same check on every machine or container that uses the checkout.
+3. If it is gone, or the PID now belongs to an unrelated program, make sure nobody else is running or recovering `openroad start` or `openroad finish` for this project, then delete `.openroad.lock` and run your command again. If no PID was recorded, make the same check on every machine or container that uses the checkout.
 
-The roadmap is replaced atomically, so a crash leaves either the old or the new version, never a partial one. It may also leave an `openspec/.roadmap.md.*.tmp` file, which is safe to delete once no `start` is running. Repeating a start that had already been applied is a no-op.
+The roadmap is replaced atomically, so a crash leaves either the old or the new version, never a partial one. It may also leave an `openspec/.roadmap.md.*.tmp` file, which is safe to delete once neither command is running. Repeating a command that had already been applied is a no-op.
 
 ## Roadmap semantics
 
