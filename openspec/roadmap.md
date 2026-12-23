@@ -48,6 +48,15 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 
 `openroad doctor` exits non-zero with a specific message when installed skills or config guidance are missing, roadmap dependencies form a cycle, or an active item links to a missing OpenSpec change.
 
+### RM-005 — Explain stale lock recovery
+
+**Status:** done
+**Priority:** 50
+**Change:** explain-stale-lock-recovery
+**Depends on:** RM-003
+
+When a crashed `openroad start` leaves `.openroad.lock` behind, the error and README tell users how to check the recorded process and clear the lock safely. OpenRoad never deletes an existing lock itself.
+
 ### RM-007 — Stop init from succeeding without installing skills
 
 **Status:** done
