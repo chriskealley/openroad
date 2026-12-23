@@ -4,6 +4,13 @@ All notable changes to OpenRoad are documented here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+### Upgrade notes
+
+- If your project's `.openroad.json` lists no agents, `openroad update` and `openroad doctor` now fail until you run `openroad update --tools <list>` to install skills, or `openroad update --tools none` to stay roadmap-only. You only need to do this once.
+- `openroad doctor` checks more than before, so a project or CI job that passed on 0.2.0 may now report problems. `openroad update` restores missing skills and config guidance.
+
 ### Added
 
 - Add `openroad finish <id> --json` to mark an active item done once its linked OpenSpec change is archived, with the same locking, retry, and JSON behavior as `start`.
