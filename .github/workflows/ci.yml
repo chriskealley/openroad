@@ -63,6 +63,10 @@ jobs:
           npx openroad next --json
           npx openroad start RM-001 --change smoke-change --json
           npx openroad start RM-001 --change smoke-change --json
+          if npx openroad finish RM-001 --json; then echo "finish must refuse an open change"; exit 1; fi
+          "$GITHUB_WORKSPACE/node_modules/.bin/openspec" archive smoke-change --yes --skip-specs --no-validate
+          npx openroad finish RM-001 --json
+          npx openroad finish RM-001 --json
           npx openroad update
           npx openroad doctor
           rm .claude/skills/openroad/SKILL.md

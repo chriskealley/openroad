@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeOpenSpec } from "./helpers.js";
-import { nextRoadmapItem, startRoadmapItem, WorkflowError } from "../src/workflow.js";
+import { finishRoadmapItem, nextRoadmapItem, startRoadmapItem, WorkflowError } from "../src/workflow.js";
 
 const ROADMAP = `# Roadmap
 
@@ -101,4 +101,123 @@ test("start rejects the reserved archive directory as a change", async () => {
   await assert.rejects(startRoadmapItem(root, "RM-004", "archive"), (error: unknown) =>
     error instanceof WorkflowError && error.status[0].code === "invalid_change_name");
   assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), ROADMAP);
+});
+
+const ACTIVE = `# Roadmap
+
+### RM-001 — Shipped
+**Status:** active
+**Work state:** paused
+**Priority:** 1
+**Change:** shipped-change
+
+Keep this prose.
+
+### RM-002 — Other
+**Status:** active
+**Work state:** available
+**Priority:** 2
+**Change:** other-change
+`;
+
+async function makeActiveProject(source = ACTIVE, archived: string[] = ["2026-01-02-shipped-change"]) {
+  const root = await makeProject();
+  const path = join(root, "openspec/roadmap.md");
+  await writeFile(path, source);
+  for (const name of archived) await mkdir(join(root, "openspec/changes/archive", name), { recursive: true });
+  return { root, path };
+}
+
+async function assertFinishFails(root: string, id: string, code: string) {
+  const path = join(root, "openspec/roadmap.md");
+  const before = await readFile(path, "utf8");
+  await assert.rejects(finishRoadmapItem(root, id), (error: WorkflowError) => {
+    assert.equal(error.status[0].code, code);
+    return true;
+  });
+  assert.equal(await readFile(path, "utf8"), before);
+}
+
+test("finish updates only the requested item and retries are no-ops", async () => {
+  const { root, path } = await makeActiveProject();
+  const first = await finishRoadmapItem(root, "RM-001");
+  assert.equal(first.changed, true);
+  assert.equal(first.item?.status, "done");
+  assert.equal(first.item?.workState, undefined);
+  assert.deepEqual(first.change, {
+    name: "shipped-change",
+    path: join(root, "openspec/changes/archive", "2026-01-02-shipped-change")
+  });
+  const after = await readFile(path, "utf8");
+  assert.equal(after, ACTIVE.replace("**Status:** active\n**Work state:** paused\n", "**Status:** done\n"));
+  await assert.rejects(access(join(root, ".openroad.lock")));
+
+  const retry = await finishRoadmapItem(root, "RM-001");
+  assert.equal(retry.changed, false);
+  assert.deepEqual(retry.change, first.change);
+  assert.equal(await readFile(path, "utf8"), after);
+});
+
+test("finish preserves CRLF endings and comments", async () => {
+  const source = "### RM-001 — Shipped\r\n<!--\r\n**Status:** active\r\n**Work state:** blocked\r\n-->\r\n**Status:** active <!-- note -->\r\n**Work state:** available <!-- why -->\r\n**Priority:** 1\r\n**Change:** shipped-change\r\n";
+  const { root, path } = await makeActiveProject(source);
+  await finishRoadmapItem(root, "RM-001");
+  assert.equal(await readFile(path, "utf8"), source
+    .replace("active <!-- note", "done <!-- note")
+    .replace("**Work state:** available <!-- why", "<!-- why"));
+});
+
+test("finish requires the linked change to be archived", async () => {
+  const missing = await makeActiveProject(ACTIVE, ["2026-01-02-not-shipped-change", "shipped-change"]);
+  await assertFinishFails(missing.root, "RM-001", "change_not_archived");
+  await assert.rejects(access(join(missing.root, ".openroad.lock")));
+
+  // An older archive with the same name does not count while the change is open again.
+  const reopened = await makeActiveProject();
+  await mkdir(join(reopened.root, "openspec/changes/shipped-change"));
+  await assertFinishFails(reopened.root, "RM-001", "change_not_archived");
+});
+
+test("finish recognizes changes whose own name starts with a date", async () => {
+  const { root } = await makeActiveProject(ACTIVE.replace("shipped-change", "2026-01-01-shipped-change"), ["2026-01-01-shipped-change"]);
+  assert.equal((await finishRoadmapItem(root, "RM-001")).changed, true);
+});
+
+test("finish accepts done items without a change and rejects missing or inactive items", async () => {
+  const root = await makeProject();
+  const done = await finishRoadmapItem(root, "RM-001");
+  assert.equal(done.changed, false);
+  assert.equal(done.change, null);
+  await assertFinishFails(root, "RM-004", "item_not_active");
+  await assertFinishFails(root, "RM-999", "item_not_found");
+});
+
+test("finish refuses an existing mutation lock and leaves it in place", async () => {
+  const { root } = await makeActiveProject();
+  await writeFile(join(root, ".openroad.lock"), "held\n");
+  await assertFinishFails(root, "RM-001", "roadmap_locked");
+  assert.equal(await readFile(join(root, ".openroad.lock"), "utf8"), "held\n");
+});
+
+test("finish edits fields whose values follow a comment and keeps every comment", async () => {
+  const item = (status: string, workState: string) =>
+    `### RM-001 — Shipped\n**Status:** <!-- active note --> ${status}\n${workState}\n**Priority:** 1\n**Change:** shipped-change\n`;
+  const { root, path } = await makeActiveProject(
+    item("active", "**Work state:** <!-- decision record --> available <!-- multi\nline -->"));
+  assert.equal((await finishRoadmapItem(root, "RM-001")).item?.status, "done");
+  assert.equal(await readFile(path, "utf8"), item("done", "<!-- decision record --> <!-- multi\nline -->"));
+});
+
+test("finish follows symlinked changes, as start does", async () => {
+  const { root } = await makeActiveProject();
+  const target = join(root, "shared-change");
+  const link = join(root, "openspec/changes/shipped-change");
+  await mkdir(target);
+  await symlink(target, link, "junction");
+  // The older archive must not hide the change that is still open.
+  await assertFinishFails(root, "RM-001", "change_not_archived");
+
+  const archived = join(root, "openspec/changes/archive/2026-02-03-shipped-change");
+  await rename(link, archived);
+  assert.equal((await finishRoadmapItem(root, "RM-001")).change?.path, archived);
 });
