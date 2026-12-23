@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { access, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rename, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeOpenSpec } from "./helpers.js";
@@ -186,4 +186,27 @@ test("finish refuses an existing mutation lock and leaves it in place", async ()
   await writeFile(join(root, ".openroad.lock"), "held\n");
   await assertFinishFails(root, "RM-001", "roadmap_locked");
   assert.equal(await readFile(join(root, ".openroad.lock"), "utf8"), "held\n");
+});
+
+test("finish edits fields whose values follow a comment and keeps every comment", async () => {
+  const item = (status: string, workState: string) =>
+    `### RM-001 — Shipped\n**Status:** <!-- active note --> ${status}\n${workState}\n**Priority:** 1\n**Change:** shipped-change\n`;
+  const { root, path } = await makeActiveProject(
+    item("active", "**Work state:** <!-- decision record --> available <!-- multi\nline -->"));
+  assert.equal((await finishRoadmapItem(root, "RM-001")).item?.status, "done");
+  assert.equal(await readFile(path, "utf8"), item("done", "<!-- decision record --> <!-- multi\nline -->"));
+});
+
+test("finish follows symlinked changes, as start does", async () => {
+  const { root } = await makeActiveProject();
+  const target = join(root, "shared-change");
+  const link = join(root, "openspec/changes/shipped-change");
+  await mkdir(target);
+  await symlink(target, link, "junction");
+  // The older archive must not hide the change that is still open.
+  await assertFinishFails(root, "RM-001", "change_not_archived");
+
+  const archived = join(root, "openspec/changes/archive/2026-02-03-shipped-change");
+  await rename(link, archived);
+  assert.equal((await finishRoadmapItem(root, "RM-001")).change?.path, archived);
 });

@@ -145,23 +145,37 @@ export async function startRoadmapItem(projectRoot: string, id: string, changeNa
   });
 }
 
-async function directoryNames(path: string): Promise<string[]> {
+function isMissing(error: unknown): boolean {
+  return ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "");
+}
+
+/** Follows symlinks, as start does when it checks that a change exists. */
+async function isDirectory(path: string): Promise<boolean> {
   try {
-    return (await readdir(path, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name);
+    return (await stat(path)).isDirectory();
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if (isMissing(error)) return false;
     throw failure("changes_unreadable", `Could not read ${path}: ${String(error)}`, path);
   }
 }
 
 async function findArchivedChange(root: string, change: string): Promise<string | null> {
   const archive = join(root, "openspec/changes/archive");
+  let names: string[];
+  try {
+    names = await readdir(archive);
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw failure("changes_unreadable", `Could not read ${archive}: ${String(error)}`, archive);
+  }
   // OpenSpec prepends the archive date unless the change name already starts with one.
   const dated = /^\d{4}-\d{2}-\d{2}-/;
-  const matches = (await directoryNames(archive)).filter(name =>
+  const matches = names.filter(name =>
     dated.test(change) ? name === change : dated.test(name) && name.replace(dated, "") === change);
-  const latest = matches.sort().at(-1);
-  return latest ? join(archive, latest) : null;
+  for (const name of matches.sort().reverse()) {
+    if (await isDirectory(join(archive, name))) return join(archive, name);
+  }
+  return null;
 }
 
 export async function finishRoadmapItem(projectRoot: string, id: string): Promise<FinishResult> {
@@ -179,7 +193,7 @@ export async function finishRoadmapItem(projectRoot: string, id: string): Promis
     if (item.status !== "active" || !name) {
       throw failure("item_not_active", `${id} is ${item.status}, not active.`, id);
     }
-    if ((await directoryNames(join(root, "openspec/changes"))).includes(name)) {
+    if (await isDirectory(join(root, "openspec/changes", name))) {
       throw failure("change_not_archived", `OpenSpec change is still open; archive it first: ${name}`, name);
     }
     if (!change) {
