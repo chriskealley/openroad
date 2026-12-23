@@ -78,7 +78,7 @@ All commands accept `--root <path>`; the default is the current directory. `init
 
 1. Take the PID from the error message, or from `.openroad.lock`. On the machine or container that ran `start`, check whether it is still an OpenRoad process: `ps -p <pid> -o args=` on macOS and Linux, or `tasklist /FI "PID eq <pid>"` on Windows.
 2. If it is still running, wait for it to finish and run your command again.
-3. If it is gone, or the PID now belongs to an unrelated program, delete `.openroad.lock` and run your command again. If no PID was recorded, first make sure no `openroad start` is running for the project.
+3. If it is gone, or the PID now belongs to an unrelated program, make sure nobody else is running or recovering `openroad start` for this project, then delete `.openroad.lock` and run your command again. If no PID was recorded, make the same check on every machine or container that uses the checkout.
 
 The roadmap is replaced atomically, so a crash leaves either the old or the new version, never a partial one. It may also leave an `openspec/.roadmap.md.*.tmp` file, which is safe to delete once no `start` is running. Repeating a start that had already been applied is a no-op.
 

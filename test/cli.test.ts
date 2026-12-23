@@ -74,7 +74,7 @@ test("start explains how to clear a crashed process's lock, and works once it is
   assert.equal(blocked.stdout, "");
   assert.ok(blocked.stderr.includes(lockPath));
   assert.ok(blocked.stderr.includes(`PID ${crashed.pid}, created 2026-01-02T03:04:05.000Z`));
-  assert.match(blocked.stderr, /delete that file and run the command again/);
+  assert.match(blocked.stderr, /on the machine or container that created the lock.*delete the lock file and retry/);
   assert.equal(await readFile(lockPath, "utf8"), lock);
 
   await rm(lockPath);
@@ -96,7 +96,7 @@ test("start never removes a lock held by a live process", async () => {
   const [diagnostic] = JSON.parse(result.stdout).status;
   assert.equal(diagnostic.code, "roadmap_locked");
   assert.equal(diagnostic.target, lockPath);
-  assert.match(diagnostic.message, new RegExp(`Wait for that process to finish.*PID ${process.pid} `));
+  assert.match(diagnostic.message, new RegExp(`PID ${process.pid},.*still running, wait and retry`));
   assert.equal(await readFile(lockPath, "utf8"), lock);
   assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), before);
 });

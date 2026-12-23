@@ -92,10 +92,10 @@ async function lockedMessage(lockPath: string): Promise<string> {
   }
   const held = `Another OpenRoad mutation holds ${lockPath}`;
   if (!Number.isInteger(owner?.pid)) {
-    return `${held} (owner not recorded). If no openroad start is running for this project, delete that file and run the command again.`;
+    return `${held} (owner not recorded). Once you confirm no OpenRoad mutation or recovery is in progress for this project on any machine or container, delete the lock file and retry.`;
   }
   const created = typeof owner?.createdAt === "string" ? `, created ${owner.createdAt}` : "";
-  return `${held} (PID ${owner?.pid}${created}). Wait for that process to finish, then try again. If PID ${owner?.pid} is no longer a running openroad process, delete that file and run the command again.`;
+  return `${held} (PID ${owner?.pid}${created}). Check that PID on the machine or container that created the lock. If the owner is still running, wait and retry. Once you confirm the owner has exited and no other OpenRoad mutation or recovery is in progress for this project, delete the lock file and retry.`;
 }
 
 export async function startRoadmapItem(projectRoot: string, id: string, changeName: string): Promise<StartResult> {
