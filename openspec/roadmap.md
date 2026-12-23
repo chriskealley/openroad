@@ -39,10 +39,28 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 
 `openroad next --json` deterministically selects eligible work and `openroad start <id> --change <name> --json` safely links an existing OpenSpec change using a stable machine-readable contract.
 
-### RM-006 — Add a command to finish roadmap items
+### RM-004 — Make doctor validate the whole installation
 
 **Status:** done
 **Priority:** 40
+**Change:** validate-installation-in-doctor
+**Depends on:** RM-003
+
+`openroad doctor` exits non-zero with a specific message when installed skills or config guidance are missing, roadmap dependencies form a cycle, or an active item links to a missing OpenSpec change.
+
+### RM-005 — Explain stale lock recovery
+
+**Status:** done
+**Priority:** 50
+**Change:** explain-stale-lock-recovery
+**Depends on:** RM-003
+
+When a crashed `openroad start` leaves `.openroad.lock` behind, the error and README tell users how to check the recorded process and clear the lock safely. OpenRoad never deletes an existing lock itself.
+
+### RM-006 — Add a command to finish roadmap items
+
+**Status:** done
+**Priority:** 60
 **Change:** add-finish-command
 **Depends on:** RM-003
 

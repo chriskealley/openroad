@@ -60,16 +60,29 @@ export async function nextRoadmapItem(projectRoot: string): Promise<NextResult> 
   return { schemaVersion: 1, root, item: null, status };
 }
 
-async function requireChange(root: string, change: string): Promise<string> {
-  if (!CHANGE_NAME.test(change)) {
-    throw failure("invalid_change_name", "Change names must use lowercase kebab-case.", change);
-  }
+// Explains why a name cannot identify an unarchived OpenSpec change, if it cannot.
+export function changeNameProblem(change: string): string | undefined {
+  if (!CHANGE_NAME.test(change)) return "Change names must use lowercase kebab-case.";
+  if (change === "archive") return "The name archive is reserved for completed changes.";
+  return undefined;
+}
+
+// Path of a local, unarchived OpenSpec change, or undefined when it does not exist.
+export async function findChange(root: string, change: string): Promise<string | undefined> {
+  if (changeNameProblem(change)) return undefined;
   const path = join(root, "openspec/changes", change);
   try {
-    if (!(await stat(path)).isDirectory()) throw new Error("not a directory");
+    return (await stat(path)).isDirectory() ? path : undefined;
   } catch {
-    throw failure("change_not_found", `OpenSpec change does not exist: ${change}`, change);
+    return undefined;
   }
+}
+
+async function requireChange(root: string, change: string): Promise<string> {
+  const nameProblem = changeNameProblem(change);
+  if (nameProblem) throw failure("invalid_change_name", nameProblem, change);
+  const path = await findChange(root, change);
+  if (!path) throw failure("change_not_found", `OpenSpec change does not exist: ${change}`, change);
   return path;
 }
 
@@ -83,6 +96,21 @@ async function replaceFile(path: string, source: string): Promise<void> {
   }
 }
 
+async function lockedMessage(lockPath: string): Promise<string> {
+  let owner: { pid?: unknown; createdAt?: unknown } | null = null;
+  try {
+    owner = JSON.parse(await readFile(lockPath, "utf8"));
+  } catch {
+    // A crash before the owner is recorded leaves an empty lock; the generic advice below covers it.
+  }
+  const held = `Another OpenRoad mutation holds ${lockPath}`;
+  if (!Number.isInteger(owner?.pid)) {
+    return `${held} (owner not recorded). Once you confirm no OpenRoad mutation or recovery is in progress for this project on any machine or container, delete the lock file and retry.`;
+  }
+  const created = typeof owner?.createdAt === "string" ? `, created ${owner.createdAt}` : "";
+  return `${held} (PID ${owner?.pid}${created}). Check that PID on the machine or container that created the lock. If the owner is still running, wait and retry. Once you confirm the owner has exited and no other OpenRoad mutation or recovery is in progress for this project, delete the lock file and retry.`;
+}
+
 async function withRoadmapLock<T>(root: string, mutate: () => Promise<T>): Promise<T> {
   const lockPath = join(root, ".openroad.lock");
   let lock;
@@ -90,7 +118,7 @@ async function withRoadmapLock<T>(root: string, mutate: () => Promise<T>): Promi
     lock = await open(lockPath, "wx");
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw failure("roadmap_locked", `Another OpenRoad mutation holds ${lockPath}`, lockPath);
+      throw failure("roadmap_locked", await lockedMessage(lockPath), lockPath);
     }
     throw failure("lock_failed", `Could not lock the roadmap: ${String(error)}`, lockPath);
   }

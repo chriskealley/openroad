@@ -11,6 +11,13 @@ All notable changes to OpenRoad are documented here.
 ### Changed
 
 - Update the OpenRoad skill to finish items through the CLI instead of a manual edit.
+- Reject roadmap dependency cycles in `doctor`, `next`, `start`, and `finish`.
+- Reject the reserved name `archive` as a change in `start`.
+
+### Fixed
+
+- Make `openroad doctor` fail when installed skills or config guidance are missing, or an active item links to a missing OpenSpec change. It now reports all problems in one run.
+- Explain how to clear a stale `.openroad.lock` when `openroad start` or `openroad finish` reports `roadmap_locked`, including the recorded PID and creation time, and document the recovery steps in the README.
 
 ## [0.2.0] - 2026-09-19
 

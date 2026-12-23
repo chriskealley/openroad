@@ -71,11 +71,23 @@ openroad finish RM-004 --json
 
 All commands accept `--root <path>`; the default is the current directory. `init` and `update` accept `--tools <comma-separated-list>` using any combination of `codex`, `pi`, `claude`, and `cursor`.
 
+`doctor` checks that the installed skills and config guidance are present, the roadmap is valid and free of dependency cycles, and every active item links to an existing OpenSpec change. It lists every problem it finds and exits non-zero, without changing any files. `openroad update` restores missing skills and guidance.
+
 `next` validates the roadmap and reports the highest-priority eligible ready item without changing any files. `start` links an existing local OpenSpec change, then atomically transitions an eligible item to `active` with work state `available`. Repeating the same start is a successful no-op.
 
 `finish` marks an active item `done` and removes its work state. Run it after archiving the linked OpenSpec change: it refuses while the change is still open or when no matching archive exists under `openspec/changes/archive/`. It accepts any work state, because the archive is the evidence that the work is complete. Repeating it on a done item is a successful no-op.
 
 `start` and `finish` share one lock, `.openroad.lock`, and fail immediately if another mutation holds it. In `--json` mode, both success and failure emit exactly one schema-versioned JSON document for agents and scripts.
+
+### Recovering from a stale lock
+
+`start` and `finish` hold `.openroad.lock` in the project root while they edit the roadmap and remove it afterwards. If either is killed or crashes, the lock stays behind and later runs of both commands fail with `roadmap_locked`. OpenRoad never deletes an existing lock itself, because it could belong to a running process. To recover:
+
+1. Take the PID from the error message, or from `.openroad.lock`. On the machine or container that ran the command, check whether it is still an OpenRoad process: `ps -p <pid> -o args=` on macOS and Linux, or `tasklist /FI "PID eq <pid>"` on Windows.
+2. If it is still running, wait for it to finish and run your command again.
+3. If it is gone, or the PID now belongs to an unrelated program, make sure nobody else is running or recovering `openroad start` or `openroad finish` for this project, then delete `.openroad.lock` and run your command again. If no PID was recorded, make the same check on every machine or container that uses the checkout.
+
+The roadmap is replaced atomically, so a crash leaves either the old or the new version, never a partial one. It may also leave an `openspec/.roadmap.md.*.tmp` file, which is safe to delete once neither command is running. Repeating a command that had already been applied is a no-op.
 
 ## Roadmap semantics
 
@@ -83,7 +95,7 @@ Lifecycle statuses are `planned`, `ready`, `active`, `done`, and `cancelled`. On
 
 ## Development
 
-The CLI is TypeScript compiled to ES modules. Node.js 22 or later is required to build and test; the repository has one runtime dependency (`yaml`) and no build tooling beyond `tsc`.
+The CLI is TypeScript compiled to ES modules. Developing this repository requires Node.js 22.20.0 or later, the minimum for its OpenSpec development dependency; the published CLI still supports Node.js 22 and later. The repository has one runtime dependency (`yaml`) and no build tooling beyond `tsc`.
 
 This repository uses OpenSpec for user-visible behavior and workflow changes. Start a change with the installed OpenSpec workflow, keep its artifacts under `openspec/changes/`, and archive it after implementation and validation. Small maintenance changes that do not alter behavior may remain lightweight.
 
@@ -100,9 +112,23 @@ npm test
 | `npm test` | Build, then run the suite with the Node test runner |
 | `npm run typecheck` | Type-check without emitting output |
 
-OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated Codex workflow skills live in `.agents/skills/` and should be refreshed with `openspec update` after upgrading OpenSpec.
+OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated OpenSpec workflow skills live in `.agents/skills/`, which Codex and Pi read directly; `.claude/skills/` holds symlinks to them. Refresh them with `openspec update` after upgrading OpenSpec.
 
-Sources live in [src/](src/); `cli.ts` handles argument parsing, `installer.ts` manages the managed-file lifecycle and `.openroad.json` manifest, `config.ts` merges and removes the OpenSpec `config.yaml` guidance, and `roadmap.ts` parses and validates `roadmap.md`. The roadmap template shipped to new projects is [templates/roadmap.md](templates/roadmap.md), and the agent skills are in [skills/](skills/).
+On Windows, Claude reads the skills through those symlinks, so enable Developer Mode and clone with `git clone -c core.symlinks=true`. If you can't use symlinks, Git checks each one out as a small text file. Don't rely on `openspec update` to repair these, because its fallback can copy `SKILL.md` without the `references/` files that some skills need. Instead, run this from PowerShell in the repository root. It replaces only those placeholder files with the complete folders, and leaves existing directories alone:
+
+```powershell
+Get-ChildItem .claude/skills -File -Filter openspec* | ForEach-Object {
+  $source = ".agents/skills/$($_.Name)"
+  if ("$(Get-Content $_.FullName -Raw)".Trim() -ceq "../../$source") {
+    Remove-Item $_.FullName
+    Copy-Item $source .claude/skills/ -Recurse
+  }
+}
+```
+
+Don't commit the copies. To refresh them after `openspec update`, delete the folders you copied, restore the placeholders with `git restore .claude/skills`, and run the script again.
+
+Sources live in [src/](src/); `cli.ts` handles argument parsing, `installer.ts` manages the managed-file lifecycle and `.openroad.json` manifest, `config.ts` merges, checks, and removes the OpenSpec `config.yaml` guidance, `doctor.ts` checks the health of an installation, and `roadmap.ts` parses and validates `roadmap.md`. The roadmap template shipped to new projects is [templates/roadmap.md](templates/roadmap.md), and the agent skills are in [skills/](skills/).
 
 Two behaviours are worth preserving when changing the installer or parser, and both are covered by tests: installing and removing must leave an existing `openspec/config.yaml` byte-identical, and the shipped roadmap template must validate cleanly under `openroad doctor`.
 

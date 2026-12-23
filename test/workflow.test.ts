@@ -87,9 +87,20 @@ test("start refuses an existing mutation lock without changing the roadmap", asy
   const before = await readFile(join(root, "openspec/roadmap.md"), "utf8");
   await assert.rejects(startRoadmapItem(root, "RM-004", "selected-change"), (error: WorkflowError) => {
     assert.equal(error.status[0].code, "roadmap_locked");
+    assert.match(error.status[0].message, /owner not recorded/);
+    assert.match(error.status[0].message, /on any machine or container, delete the lock file and retry/);
     return true;
   });
   assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), before);
+  assert.equal(await readFile(join(root, ".openroad.lock"), "utf8"), "held\n");
+});
+
+test("start rejects the reserved archive directory as a change", async () => {
+  const root = await makeProject();
+  await mkdir(join(root, "openspec/changes/archive"));
+  await assert.rejects(startRoadmapItem(root, "RM-004", "archive"), (error: unknown) =>
+    error instanceof WorkflowError && error.status[0].code === "invalid_change_name");
+  assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), ROADMAP);
 });
 
 const ACTIVE = `# Roadmap

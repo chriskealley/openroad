@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { diagnose } from "./doctor.js";
 import { install, readManifest, remove } from "./installer.js";
-import { validateRoadmap } from "./roadmap.js";
 import type { Consumer, StatusDiagnostic } from "./types.js";
 import { finishRoadmapItem, nextRoadmapItem, startRoadmapItem, WorkflowError } from "./workflow.js";
 
@@ -77,8 +77,11 @@ async function main() {
     if (positionals.length !== 1) throw new Error("doctor does not accept positional arguments");
     const manifest = await readManifest(root);
     if (!manifest) throw new Error("Manifest is missing; run `openroad init`");
-    const result = await validateRoadmap(join(root, "openspec/roadmap.md"));
-    if (result.errors.length) throw new Error(`Roadmap validation failed:\n- ${result.errors.join("\n- ")}`);
+    const result = await diagnose(root, manifest);
+    const failures: string[] = [];
+    if (result.installation.length) failures.push(`Installation validation failed:\n- ${result.installation.join("\n- ")}`);
+    if (result.roadmap.length) failures.push(`Roadmap validation failed:\n- ${result.roadmap.join("\n- ")}`);
+    if (failures.length) throw new Error(failures.join("\n"));
     console.log(`Healthy: ${result.items.length} roadmap item(s), ${manifest.consumers.length} skill consumer(s).`);
   } else if (command === "remove") {
     assertOptions(command, values, ["root"]);
