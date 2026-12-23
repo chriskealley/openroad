@@ -114,3 +114,16 @@ test("activates only the selected item and preserves comments and CRLF", () => {
   assert.match(updated, /<!-- ### RM-999 — Example\r\n\*\*Status:\*\* ready/);
   assert.match(updated, /Keep this prose\.\r\n$/);
 });
+
+test("reports each dependency cycle once and accepts shared dependencies", () => {
+  const roadmap = (dependencies: Record<string, string>) => Object.entries(dependencies)
+    .map(([id, dependsOn]) => `### ${id} — Item\n**Status:** ready\n**Priority:** 1\n**Depends on:** ${dependsOn}\n`)
+    .join("\n");
+  // RM-001 only leads into the cycle, so it must not be named as part of it.
+  const cyclic = parseRoadmap(roadmap({ "RM-001": "RM-002", "RM-002": "RM-003", "RM-003": "RM-004", "RM-004": "RM-002" }));
+  assert.deepEqual(cyclic.errors, ["RM-002: dependency cycle RM-002 -> RM-003 -> RM-004 -> RM-002"]);
+  const diamond = parseRoadmap(roadmap({ "RM-001": "RM-002, RM-003", "RM-002": "RM-004", "RM-003": "RM-004", "RM-004": "" }));
+  assert.deepEqual(diamond.errors, []);
+  const self = parseRoadmap(roadmap({ "RM-001": "RM-001" }));
+  assert.deepEqual(self.errors, ["RM-001: item cannot depend on itself"]);
+});

@@ -11,6 +11,8 @@ const CONSUMER_DIRS: Record<Consumer, string> = {
   cursor: ".cursor/skills"
 };
 
+const SKILLS = ["openroad", "openroad-next"];
+
 const LEGACY_CODEX_SKILLS = new Set([
   ".codex/skills/openroad/SKILL.md",
   ".codex/skills/openroad-next/SKILL.md"
@@ -52,6 +54,14 @@ async function packageVersion(): Promise<string> {
   return packageJson.version;
 }
 
+// Skill files a healthy installation must contain: everything the manifest claims,
+// plus the current location for each consumer in case the manifest predates it.
+export function expectedSkillFiles(manifest: Manifest): string[] {
+  const recorded = manifest.files.map(toPosix).filter(file => !isRoadmapEntry(file));
+  const current = manifest.consumers.flatMap(consumer => SKILLS.map(skill => `${CONSUMER_DIRS[consumer]}/${skill}/SKILL.md`));
+  return [...new Set([...recorded, ...current])].sort();
+}
+
 export async function detectConsumers(root: string): Promise<Consumer[]> {
   const found: Consumer[] = [];
   for (const [consumer, dir] of Object.entries(CONSUMER_DIRS) as [Consumer, string][]) {
@@ -81,7 +91,7 @@ export async function install(root: string, requested?: Consumer[]): Promise<Man
     await copyFile(join(assetRoot(), "templates/roadmap.md"), roadmap);
   }
   files.add(manifestPath(root, roadmap));
-  for (const consumer of consumers) for (const skill of ["openroad", "openroad-next"]) {
+  for (const consumer of consumers) for (const skill of SKILLS) {
     const destination = join(root, CONSUMER_DIRS[consumer], skill, "SKILL.md");
     await mkdir(dirname(destination), { recursive: true });
     await copyFile(join(assetRoot(), "skills", skill, "SKILL.md"), destination);

@@ -35,6 +35,48 @@ export async function mergeConfig(path: string): Promise<void> {
   await writeFile(path, doc.toString({ lineWidth: 0 }), "utf8");
 }
 
+export interface GuidanceCheck {
+  /** Locations whose managed guidance is absent; an update restores these. */
+  missing: string[];
+  /** Fields whose type an update refuses to merge into; these need a manual repair. */
+  invalid: string[];
+}
+
+function checkEntry(root: YAMLMap, path: string[], value: string, result: GuidanceCheck) {
+  let node: unknown = root;
+  for (const [depth, key] of path.entries()) {
+    if (!(node instanceof YAMLMap)) {
+      const problem = `${path.slice(0, depth).join(".")} must be a mapping`;
+      if (!result.invalid.includes(problem)) result.invalid.push(problem);
+      return;
+    }
+    node = node.get(key, true);
+    if (node === undefined) {
+      result.missing.push(path.join("."));
+      return;
+    }
+  }
+  if (node instanceof YAMLSeq) {
+    if (!node.items.some(item => String((item as Scalar).value) === value)) result.missing.push(path.join("."));
+  } else result.invalid.push(`${path.join(".")} must be a sequence`);
+}
+
+// Uses the same matching as mergeConfig, so an update restores everything reported
+// as missing and rejects everything reported as invalid.
+export async function checkGuidance(path: string): Promise<GuidanceCheck> {
+  const doc = parseDocument(await readFile(path, "utf8"));
+  if (doc.errors.length) throw new Error(`Invalid YAML: ${doc.errors[0].message}`);
+  if (!(doc.contents instanceof YAMLMap)) return { missing: [], invalid: ["root must be a mapping"] };
+  const result: GuidanceCheck = { missing: [], invalid: [] };
+  const context = doc.get("context");
+  if (context == null || (typeof context === "string" && !context.includes(CONTEXT_LINE))) result.missing.push("context");
+  else if (typeof context !== "string") result.invalid.push("context must be a string");
+  checkEntry(doc.contents, ["rules", "proposal"], PROPOSAL_RULE, result);
+  checkEntry(doc.contents, ["rules", "tasks"], TASKS_RULE, result);
+  checkEntry(doc.contents, ["operations", "archive", "guidance"], ARCHIVE_GUIDANCE, result);
+  return result;
+}
+
 function removeFromSequence(doc: ReturnType<typeof parseDocument>, path: string[], value: string) {
   const current = doc.getIn(path, true);
   if (current instanceof YAMLSeq) current.items = current.items.filter(item => String((item as Scalar).value) !== value);

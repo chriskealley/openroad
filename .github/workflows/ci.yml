@@ -75,6 +75,10 @@ jobs:
           npx openroad start RM-001 --change smoke-change --json
           npx openroad update
           npx openroad doctor
+          rm .claude/skills/openroad/SKILL.md
+          if npx openroad doctor; then echo "doctor missed a deleted skill"; exit 1; fi
+          npx openroad update
+          npx openroad doctor
           npx openroad remove
       - name: Config must round-trip byte-identical
         working-directory: /tmp/proj

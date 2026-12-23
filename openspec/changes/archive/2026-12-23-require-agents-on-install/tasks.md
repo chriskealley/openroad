@@ -6,6 +6,7 @@
 - [x] 1.2 Report installations without agents in doctor, and verify `update --tools` repairs them.
 - [x] 1.3 Verify detection of existing agent directories still works.
 - [x] 1.4 Support `--tools none`, and verify it persists across updates and is rejected alongside other tools or installed skills.
+- [x] 1.5 Report missing agents alongside other doctor findings, and verify they appear in the same run.
 
 ## 2. Integration
 
