@@ -70,6 +70,8 @@ openroad start RM-004 --change add-example-outcome --json
 
 All commands accept `--root <path>`; the default is the current directory. `init` and `update` accept `--tools <comma-separated-list>` using any combination of `codex`, `pi`, `claude`, and `cursor`.
 
+`doctor` checks that the installed skills and config guidance are present, the roadmap is valid and free of dependency cycles, and every active item links to an existing OpenSpec change. It lists every problem it finds and exits non-zero, without changing any files. `openroad update` restores missing skills and guidance.
+
 `next` validates the roadmap and reports the highest-priority eligible ready item without changing any files. `start` links an existing local OpenSpec change, then atomically transitions an eligible item to `active` with work state `available`. Repeating the same start is a successful no-op. In `--json` mode, both success and failure emit exactly one schema-versioned JSON document for agents and scripts.
 
 ## Roadmap semantics
@@ -97,7 +99,7 @@ npm test
 
 OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated Codex workflow skills live in `.agents/skills/` and should be refreshed with `openspec update` after upgrading OpenSpec.
 
-Sources live in [src/](src/); `cli.ts` handles argument parsing, `installer.ts` manages the managed-file lifecycle and `.openroad.json` manifest, `config.ts` merges and removes the OpenSpec `config.yaml` guidance, and `roadmap.ts` parses and validates `roadmap.md`. The roadmap template shipped to new projects is [templates/roadmap.md](templates/roadmap.md), and the agent skills are in [skills/](skills/).
+Sources live in [src/](src/); `cli.ts` handles argument parsing, `installer.ts` manages the managed-file lifecycle and `.openroad.json` manifest, `config.ts` merges, checks, and removes the OpenSpec `config.yaml` guidance, `doctor.ts` checks the health of an installation, and `roadmap.ts` parses and validates `roadmap.md`. The roadmap template shipped to new projects is [templates/roadmap.md](templates/roadmap.md), and the agent skills are in [skills/](skills/).
 
 Two behaviours are worth preserving when changing the installer or parser, and both are covered by tests: installing and removing must leave an existing `openspec/config.yaml` byte-identical, and the shipped roadmap template must validate cleanly under `openroad doctor`.
 

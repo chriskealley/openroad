@@ -38,3 +38,12 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 **Depends on:** RM-002
 
 `openroad next --json` deterministically selects eligible work and `openroad start <id> --change <name> --json` safely links an existing OpenSpec change using a stable machine-readable contract.
+
+### RM-004 — Make doctor validate the whole installation
+
+**Status:** done
+**Priority:** 40
+**Change:** validate-installation-in-doctor
+**Depends on:** RM-003
+
+`openroad doctor` exits non-zero with a specific message when installed skills or config guidance are missing, roadmap dependencies form a cycle, or an active item links to a missing OpenSpec change.

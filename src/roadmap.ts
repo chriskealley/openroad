@@ -8,6 +8,30 @@ function maskComments(source: string): string {
   return source.replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\r\n]/g, " "));
 }
 
+// Returns each cycle found as a closed path, such as [RM-001, RM-002, RM-001].
+// Self-dependencies and unknown ids are reported separately by parseRoadmap.
+function dependencyCycles(items: RoadmapItem[]): string[][] {
+  const byId = new Map(items.map(item => [item.id, item]));
+  const finished = new Set<string>();
+  const path: string[] = [];
+  const cycles: string[][] = [];
+  const visit = (id: string) => {
+    const start = path.indexOf(id);
+    if (start >= 0) {
+      cycles.push([...path.slice(start), id]);
+      return;
+    }
+    const item = byId.get(id);
+    if (!item || finished.has(id)) return;
+    path.push(id);
+    for (const dependency of new Set(item.dependsOn)) if (dependency !== id) visit(dependency);
+    path.pop();
+    finished.add(id);
+  };
+  for (const item of items) visit(item.id);
+  return cycles;
+}
+
 export function parseRoadmap(source: string): { items: RoadmapItem[]; errors: string[] } {
   const errors: string[] = [];
   const items: RoadmapItem[] = [];
@@ -62,6 +86,7 @@ export function parseRoadmap(source: string): { items: RoadmapItem[]; errors: st
     if (!ids.has(dependency)) errors.push(`${item.id}: unknown dependency ${dependency}`);
     if (dependency === item.id) errors.push(`${item.id}: item cannot depend on itself`);
   }
+  for (const cycle of dependencyCycles(items)) errors.push(`${cycle[0]}: dependency cycle ${cycle.join(" -> ")}`);
   for (const item of items) if (item.change) {
     const owner = changes.get(item.change);
     if (owner) errors.push(`${item.id}: Change ${item.change} is already linked to ${owner}`);

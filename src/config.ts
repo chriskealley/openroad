@@ -35,6 +35,25 @@ export async function mergeConfig(path: string): Promise<void> {
   await writeFile(path, doc.toString({ lineWidth: 0 }), "utf8");
 }
 
+function hasEntry(doc: ReturnType<typeof parseDocument>, path: string[], value: string): boolean {
+  const current = doc.getIn(path, true);
+  return current instanceof YAMLSeq && current.items.some(item => String((item as Scalar).value) === value);
+}
+
+// Reports the config locations whose managed guidance is absent, using the same
+// matching as mergeConfig so that anything reported here is restored by an update.
+export async function missingGuidance(path: string): Promise<string[]> {
+  const doc = parseDocument(await readFile(path, "utf8"));
+  if (doc.errors.length) throw new Error(`Invalid YAML: ${doc.errors[0].message}`);
+  const missing: string[] = [];
+  const context = doc.get("context");
+  if (typeof context !== "string" || !context.includes(CONTEXT_LINE)) missing.push("context");
+  if (!hasEntry(doc, ["rules", "proposal"], PROPOSAL_RULE)) missing.push("rules.proposal");
+  if (!hasEntry(doc, ["rules", "tasks"], TASKS_RULE)) missing.push("rules.tasks");
+  if (!hasEntry(doc, ["operations", "archive", "guidance"], ARCHIVE_GUIDANCE)) missing.push("operations.archive.guidance");
+  return missing;
+}
+
 function removeFromSequence(doc: ReturnType<typeof parseDocument>, path: string[], value: string) {
   const current = doc.getIn(path, true);
   if (current instanceof YAMLSeq) current.items = current.items.filter(item => String((item as Scalar).value) !== value);

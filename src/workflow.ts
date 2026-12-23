@@ -60,16 +60,22 @@ export async function nextRoadmapItem(projectRoot: string): Promise<NextResult> 
   return { schemaVersion: 1, root, item: null, status };
 }
 
+// Path of a local, unarchived OpenSpec change, or undefined when it does not exist.
+export async function findChange(root: string, change: string): Promise<string | undefined> {
+  const path = join(root, "openspec/changes", change);
+  try {
+    return (await stat(path)).isDirectory() ? path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function requireChange(root: string, change: string): Promise<string> {
   if (!CHANGE_NAME.test(change)) {
     throw failure("invalid_change_name", "Change names must use lowercase kebab-case.", change);
   }
-  const path = join(root, "openspec/changes", change);
-  try {
-    if (!(await stat(path)).isDirectory()) throw new Error("not a directory");
-  } catch {
-    throw failure("change_not_found", `OpenSpec change does not exist: ${change}`, change);
-  }
+  const path = await findChange(root, change);
+  if (!path) throw failure("change_not_found", `OpenSpec change does not exist: ${change}`, change);
   return path;
 }
 
