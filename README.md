@@ -48,7 +48,9 @@ If npm reports a permissions error during global installation, configure an npm-
 
 ## What installation changes
 
-If `--tools` is omitted, the CLI detects existing `.agents`, `.pi`, `.claude`, and `.cursor` directories. Codex uses the shared `.agents/skills` location. OpenSpec 2.1 and later installs its own skills in your home directory by default, so a new project often has none of these directories. If none are found, `init` changes nothing and exits with an error asking for `--tools`. Use `--tools none` to install the roadmap and config guidance without any skills; `update` keeps that choice until you pass other tools.
+If `--tools` is omitted, the CLI detects existing `.agents`, `.pi`, `.claude`, and `.cursor` directories. Codex uses the shared `.agents/skills` location. OpenSpec 2.1 and later installs its own skills in your home directory by default, so a new project often has none of these directories. If none are found, `init` changes nothing and exits with an error asking for `--tools`. Use `--tools none` to install the roadmap and config guidance without any skills. Future updates preserve that choice until you select an agent.
+
+If an existing OpenRoad manifest lists zero agents, run `openroad update --tools none` once to keep the project roadmap-only, or run `openroad update --tools <list>` to install skills. For a project with managed skills, run `openroad remove` before switching to `--tools none`. Removal preserves the roadmap.
 
 The CLI then:
 
