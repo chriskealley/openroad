@@ -2,6 +2,13 @@
 
 All notable changes to OpenRoad are documented here.
 
+## [Unreleased]
+
+### Fixed
+
+- Make `openroad init` and `openroad update` exit non-zero, without changing any files, when no agents are selected or detected. They previously reported success without installing any skills, which is the default outcome in a new project with OpenSpec 2.1 or later.
+- Make `openroad doctor` report an installation that has no agents.
+
 ## [0.2.0] - 2026-09-19
 
 ### Added

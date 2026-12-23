@@ -38,3 +38,12 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 **Depends on:** RM-002
 
 `openroad next --json` deterministically selects eligible work and `openroad start <id> --change <name> --json` safely links an existing OpenSpec change using a stable machine-readable contract.
+
+### RM-007 — Stop init from succeeding without installing skills
+
+**Status:** done
+**Priority:** 70
+**Change:** require-agents-on-install
+**Depends on:** RM-002
+
+`openroad init` and `openroad update` exit non-zero without changing files when no agents are selected or detected, and `openroad doctor` reports existing installations that have none.

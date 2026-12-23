@@ -27,6 +27,31 @@ function cli(root: string, ...args: string[]) {
   });
 }
 
+test("init without agents exits non-zero and succeeds once --tools is given", async () => {
+  const root = await mkdtemp(join(tmpdir(), "openroad-cli-"));
+  await makeOpenSpec(root);
+  const failed = cli(root, "init");
+  assert.equal(failed.status, 1);
+  assert.equal(failed.stdout, "");
+  assert.match(failed.stderr, /openroad init --tools <list>/);
+  const retry = cli(root, "init", "--tools", "claude");
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.equal(retry.stdout, "Installed OpenRoad for claude.\n");
+});
+
+test("doctor and update report an existing installation without agents until update --tools repairs it", async () => {
+  const root = await makeInstalledProject();
+  for (const command of ["doctor", "update"]) {
+    const result = cli(root, command);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /openroad update --tools <list>/);
+  }
+  const repaired = cli(root, "update", "--tools", "codex");
+  assert.equal(repaired.status, 0, repaired.stderr);
+  const healthy = cli(root, "doctor");
+  assert.equal(healthy.status, 0, healthy.stderr);
+});
+
 test("next emits one machine-readable JSON document", async () => {
   const root = await makeInstalledProject();
   const result = cli(root, "next", "--json");

@@ -16,6 +16,11 @@ const LEGACY_CODEX_SKILLS = new Set([
   ".codex/skills/openroad-next/SKILL.md"
 ]);
 
+// An installation without agents has no skills, so nothing would act on the roadmap.
+export function noAgentsMessage(command: "init" | "update"): string {
+  return `No agents selected or detected, so there is nowhere to install skills. Run \`openroad ${command} --tools <list>\` with any of: ${Object.keys(CONSUMER_DIRS).join(", ")}.`;
+}
+
 async function exists(path: string) { try { await access(path); return true; } catch { return false; } }
 
 const ROADMAP_FILE = "openspec/roadmap.md";
@@ -64,6 +69,7 @@ export async function install(root: string, requested?: Consumer[]): Promise<Man
   const prior = await readManifest(root);
   const detected = requested ?? await detectConsumers(root);
   const consumers = [...new Set([...(prior?.consumers ?? []), ...detected])];
+  if (!consumers.length) throw new Error(noAgentsMessage(prior ? "update" : "init"));
   const files = new Set<string>(prior?.files ?? []);
   const roadmap = join(openspec, "roadmap.md");
   if (!await exists(roadmap)) {
