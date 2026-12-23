@@ -46,4 +46,4 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 **Change:** require-agents-on-install
 **Depends on:** RM-002
 
-`openroad init` and `openroad update` exit non-zero without changing files when no agents are selected or detected, and `openroad doctor` reports existing installations that have none.
+`openroad init` and `openroad update` exit non-zero without changing files when no agents are selected or detected, and `openroad doctor` reports existing installations that have none. `--tools none` explicitly installs the roadmap without skills.

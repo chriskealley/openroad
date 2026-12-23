@@ -4,10 +4,14 @@ All notable changes to OpenRoad are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Add `--tools none` to `openroad init` and `openroad update` to install the roadmap and config guidance without skills.
+
 ### Fixed
 
 - Make `openroad init` and `openroad update` exit non-zero, without changing any files, when no agents are selected or detected. They previously reported success without installing any skills, which is the default outcome in a new project with OpenSpec 2.1 or later.
-- Make `openroad doctor` report an installation that has no agents.
+- Make `openroad doctor` report an installation that has no agents, unless it was set up with `--tools none`.
 
 ## [0.2.0] - 2026-09-19
 

@@ -30,6 +30,14 @@ The check runs before the roadmap, config, or manifest is touched, so a failed r
 
 Projects already affected have a manifest with no agents. Both commands point them to `openroad update --tools <list>`.
 
+### Record the choice of no agents
+
+`--tools none` sets `roadmapOnly` in the manifest. Without it, an empty agent list cannot be told apart from the bug. Later updates keep the choice and skip detection until other tools are requested.
+
+### Do not remove skills through --tools none
+
+`--tools` only ever adds agents. When skills are already installed, `none` fails and points to `openroad remove` instead of silently keeping or deleting them.
+
 ## Risks / Trade-offs
 
-- **Roadmap-only installations stop passing update and doctor:** this state cannot be told apart from the bug, and `next` and `start` keep working in it.
+- **Existing roadmap-only installations stop passing update and doctor:** running `openroad update --tools none` once records the choice.

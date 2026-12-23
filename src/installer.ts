@@ -16,9 +16,9 @@ const LEGACY_CODEX_SKILLS = new Set([
   ".codex/skills/openroad-next/SKILL.md"
 ]);
 
-// An installation without agents has no skills, so nothing would act on the roadmap.
+// An empty consumers list is only valid when the user asked for it with `--tools none`.
 export function noAgentsMessage(command: "init" | "update"): string {
-  return `No agents selected or detected, so there is nowhere to install skills. Run \`openroad ${command} --tools <list>\` with any of: ${Object.keys(CONSUMER_DIRS).join(", ")}.`;
+  return `No agents selected or detected, so there is nowhere to install skills. Run \`openroad ${command} --tools <list>\` with any of: ${Object.keys(CONSUMER_DIRS).join(", ")}. Use \`--tools none\` to install the roadmap without skills.`;
 }
 
 async function exists(path: string) { try { await access(path); return true; } catch { return false; } }
@@ -60,6 +60,7 @@ export async function detectConsumers(root: string): Promise<Consumer[]> {
   return found;
 }
 
+// Omitting `requested` detects agents; an empty list installs the roadmap without skills.
 export async function install(root: string, requested?: Consumer[]): Promise<Manifest> {
   const openspec = join(root, "openspec");
   const config = join(openspec, "config.yaml");
@@ -67,9 +68,13 @@ export async function install(root: string, requested?: Consumer[]): Promise<Man
     throw new Error("OpenSpec is not initialized (expected openspec/config.yaml, specs/, and changes/). Run `openspec init` first.");
   }
   const prior = await readManifest(root);
-  const detected = requested ?? await detectConsumers(root);
+  if (requested?.length === 0 && prior?.consumers.length) {
+    throw new Error(`Skills are already installed for ${prior.consumers.join(", ")}. Run \`openroad remove\` before using \`--tools none\`.`);
+  }
+  const detected = requested ?? (prior?.roadmapOnly ? [] : await detectConsumers(root));
   const consumers = [...new Set([...(prior?.consumers ?? []), ...detected])];
-  if (!consumers.length) throw new Error(noAgentsMessage(prior ? "update" : "init"));
+  const roadmapOnly = !consumers.length && (requested !== undefined || prior?.roadmapOnly === true);
+  if (!consumers.length && !roadmapOnly) throw new Error(noAgentsMessage(prior ? "update" : "init"));
   const files = new Set<string>(prior?.files ?? []);
   const roadmap = join(openspec, "roadmap.md");
   if (!await exists(roadmap)) {
@@ -93,7 +98,7 @@ export async function install(root: string, requested?: Consumer[]): Promise<Man
     files.delete(normalized);
   }
   await mergeConfig(config);
-  const manifest: Manifest = { schemaVersion: 1, packageVersion: await packageVersion(), installedAt: prior?.installedAt ?? new Date().toISOString(), consumers, files: [...files].sort() };
+  const manifest: Manifest = { schemaVersion: 1, packageVersion: await packageVersion(), installedAt: prior?.installedAt ?? new Date().toISOString(), consumers, files: [...files].sort(), ...(roadmapOnly ? { roadmapOnly } : {}) };
   await writeFile(join(root, MANIFEST_NAME), JSON.stringify(manifest, null, 2) + "\n");
   return manifest;
 }

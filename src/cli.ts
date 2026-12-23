@@ -27,7 +27,7 @@ Commands:
 
 Options:
   --root <path>        Project root (default: current directory)
-  --tools <list>       Comma-separated: codex,pi,claude,cursor
+  --tools <list>       Comma-separated: codex,pi,claude,cursor; or none for no skills
   --change <name>      Existing OpenSpec change name (start only)
   --json               Emit one JSON document (next and start only)`);
 }
@@ -62,21 +62,23 @@ async function main() {
   const command = positionals[0];
   if (!command || values.help) return usage();
   const root = resolve(values.root ?? process.cwd());
-  const tools = values.tools?.split(",").map(value => value.trim()) as Consumer[] | undefined;
-  if (tools?.some(tool => !VALID_TOOLS.has(tool))) throw new Error("Unknown tool in --tools; use codex, pi, claude, or cursor");
+  const names = values.tools?.split(",").map(value => value.trim());
+  if (names && names.length > 1 && names.includes("none")) throw new Error("--tools none cannot be combined with other tools");
+  const tools = (names?.[0] === "none" ? [] : names) as Consumer[] | undefined;
+  if (tools?.some(tool => !VALID_TOOLS.has(tool))) throw new Error("Unknown tool in --tools; use codex, pi, claude, cursor, or none");
 
   if (command === "init" || command === "update") {
     assertOptions(command, values, ["root", "tools"]);
     if (positionals.length !== 1) throw new Error(`${command} does not accept positional arguments`);
     if (command === "update" && !await readManifest(root)) throw new Error("Not installed; run `openroad init` first");
     const manifest = await install(root, tools);
-    console.log(`${command === "init" ? "Installed" : "Updated"} OpenRoad for ${manifest.consumers.join(", ")}.`);
+    console.log(`${command === "init" ? "Installed" : "Updated"} OpenRoad ${manifest.roadmapOnly ? "without skills" : `for ${manifest.consumers.join(", ")}`}.`);
   } else if (command === "doctor") {
     assertOptions(command, values, ["root"]);
     if (positionals.length !== 1) throw new Error("doctor does not accept positional arguments");
     const manifest = await readManifest(root);
     if (!manifest) throw new Error("Manifest is missing; run `openroad init`");
-    if (!manifest.consumers.length) throw new Error(noAgentsMessage("update"));
+    if (!manifest.consumers.length && !manifest.roadmapOnly) throw new Error(noAgentsMessage("update"));
     const result = await validateRoadmap(join(root, "openspec/roadmap.md"));
     if (result.errors.length) throw new Error(`Roadmap validation failed:\n- ${result.errors.join("\n- ")}`);
     console.log(`Healthy: ${result.items.length} roadmap item(s), ${manifest.consumers.length} skill consumer(s).`);

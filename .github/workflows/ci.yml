@@ -58,7 +58,9 @@ jobs:
           npx openspec init /tmp/bare --tools none --force
           if /tmp/proj/node_modules/.bin/openroad init --root /tmp/bare; then echo "init succeeded without installing skills"; exit 1; fi
           test ! -e /tmp/bare/.openroad.json
-          /tmp/proj/node_modules/.bin/openroad init --root /tmp/bare --tools claude
+          /tmp/proj/node_modules/.bin/openroad init --root /tmp/bare --tools none
+          /tmp/proj/node_modules/.bin/openroad doctor --root /tmp/bare
+          /tmp/proj/node_modules/.bin/openroad update --root /tmp/bare --tools claude
           test -f /tmp/bare/.claude/skills/openroad/SKILL.md
       - name: Exercise the full lifecycle
         working-directory: /tmp/proj

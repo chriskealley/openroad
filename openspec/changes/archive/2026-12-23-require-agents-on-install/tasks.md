@@ -5,6 +5,7 @@
 - [x] 1.1 Reject installation without agents before any write, and verify the project is left unchanged.
 - [x] 1.2 Report installations without agents in doctor, and verify `update --tools` repairs them.
 - [x] 1.3 Verify detection of existing agent directories still works.
+- [x] 1.4 Support `--tools none`, and verify it persists across updates and is rejected alongside other tools or installed skills.
 
 ## 2. Integration
 

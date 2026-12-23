@@ -8,6 +8,8 @@ export interface Manifest {
   installedAt: string;
   consumers: Consumer[];
   files: string[];
+  // Set when the user chose `--tools none`, so an empty consumers list is intentional.
+  roadmapOnly?: true;
 }
 
 export interface RoadmapItem {
