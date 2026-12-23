@@ -1,7 +1,7 @@
-import { open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { activateRoadmapItem, eligibleReadyItems, parseRoadmap } from "./roadmap.js";
-import type { NextResult, StartResult, StatusDiagnostic } from "./types.js";
+import { activateRoadmapItem, eligibleReadyItems, finishRoadmapItem as markItemDone, parseRoadmap } from "./roadmap.js";
+import type { FinishResult, NextResult, RoadmapItem, StartResult, StatusDiagnostic } from "./types.js";
 
 const CHANGE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -83,8 +83,7 @@ async function replaceFile(path: string, source: string): Promise<void> {
   }
 }
 
-export async function startRoadmapItem(projectRoot: string, id: string, changeName: string): Promise<StartResult> {
-  const root = resolve(projectRoot);
+async function withRoadmapLock<T>(root: string, mutate: () => Promise<T>): Promise<T> {
   const lockPath = join(root, ".openroad.lock");
   let lock;
   try {
@@ -98,6 +97,28 @@ export async function startRoadmapItem(projectRoot: string, id: string, changeNa
 
   try {
     await lock.writeFile(JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + "\n");
+    return await mutate();
+  } finally {
+    try {
+      await lock.close();
+    } finally {
+      await rm(lockPath, { force: true });
+    }
+  }
+}
+
+async function writeValidRoadmap(root: string, source: string): Promise<RoadmapItem[]> {
+  const updated = parseRoadmap(source);
+  if (updated.errors.length) {
+    throw new WorkflowError(updated.errors.map(message => ({ severity: "error", code: "roadmap_invalid", message })));
+  }
+  await replaceFile(roadmapPath(root), source);
+  return updated.items;
+}
+
+export async function startRoadmapItem(projectRoot: string, id: string, changeName: string): Promise<StartResult> {
+  const root = resolve(projectRoot);
+  return withRoadmapLock(root, async () => {
     const { source, items } = await readValidRoadmap(root);
     const item = items.find(candidate => candidate.id === id);
     if (!item) throw failure("item_not_found", `Roadmap item does not exist: ${id}`, id);
@@ -118,19 +139,55 @@ export async function startRoadmapItem(projectRoot: string, id: string, changeNa
       throw failure("change_already_linked", `${changeName} is already linked to ${owner.id}`, changeName);
     }
 
-    const updatedSource = activateRoadmapItem(source, id, changeName);
-    const updated = parseRoadmap(updatedSource);
-    if (updated.errors.length) {
-      throw new WorkflowError(updated.errors.map(message => ({ severity: "error", code: "roadmap_invalid", message })));
-    }
-    await replaceFile(roadmapPath(root), updatedSource);
-    const updatedItem = updated.items.find(candidate => candidate.id === id) ?? null;
+    const updatedItems = await writeValidRoadmap(root, activateRoadmapItem(source, id, changeName));
+    const updatedItem = updatedItems.find(candidate => candidate.id === id) ?? null;
     return { schemaVersion: 1, root, item: updatedItem, change: { name: changeName, path: changePath }, changed: true, status: [] };
-  } finally {
-    try {
-      await lock.close();
-    } finally {
-      await rm(lockPath, { force: true });
-    }
+  });
+}
+
+async function directoryNames(path: string): Promise<string[]> {
+  try {
+    return (await readdir(path, { withFileTypes: true })).filter(entry => entry.isDirectory()).map(entry => entry.name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw failure("changes_unreadable", `Could not read ${path}: ${String(error)}`, path);
   }
+}
+
+async function findArchivedChange(root: string, change: string): Promise<string | null> {
+  const archive = join(root, "openspec/changes/archive");
+  // OpenSpec prepends the archive date unless the change name already starts with one.
+  const dated = /^\d{4}-\d{2}-\d{2}-/;
+  const matches = (await directoryNames(archive)).filter(name =>
+    dated.test(change) ? name === change : dated.test(name) && name.replace(dated, "") === change);
+  const latest = matches.sort().at(-1);
+  return latest ? join(archive, latest) : null;
+}
+
+export async function finishRoadmapItem(projectRoot: string, id: string): Promise<FinishResult> {
+  const root = resolve(projectRoot);
+  return withRoadmapLock(root, async () => {
+    const { source, items } = await readValidRoadmap(root);
+    const item = items.find(candidate => candidate.id === id);
+    if (!item) throw failure("item_not_found", `Roadmap item does not exist: ${id}`, id);
+    const name = item.change;
+    const archivedPath = name ? await findArchivedChange(root, name) : null;
+    const change = name && archivedPath ? { name, path: archivedPath } : null;
+    if (item.status === "done") {
+      return { schemaVersion: 1, root, item, change, changed: false, status: [] };
+    }
+    if (item.status !== "active" || !name) {
+      throw failure("item_not_active", `${id} is ${item.status}, not active.`, id);
+    }
+    if ((await directoryNames(join(root, "openspec/changes"))).includes(name)) {
+      throw failure("change_not_archived", `OpenSpec change is still open; archive it first: ${name}`, name);
+    }
+    if (!change) {
+      throw failure("change_not_archived", `No archived OpenSpec change found: ${name}`, name);
+    }
+
+    const updatedItems = await writeValidRoadmap(root, markItemDone(source, id));
+    const updatedItem = updatedItems.find(candidate => candidate.id === id) ?? null;
+    return { schemaVersion: 1, root, item: updatedItem, change, changed: true, status: [] };
+  });
 }

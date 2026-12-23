@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { install, readManifest, remove } from "./installer.js";
 import { validateRoadmap } from "./roadmap.js";
 import type { Consumer, StatusDiagnostic } from "./types.js";
-import { nextRoadmapItem, startRoadmapItem, WorkflowError } from "./workflow.js";
+import { finishRoadmapItem, nextRoadmapItem, startRoadmapItem, WorkflowError } from "./workflow.js";
 
 const VALID_TOOLS = new Set<Consumer>(["codex", "pi", "claude", "cursor"]);
 const JSON_MODE = process.argv.includes("--json");
@@ -24,12 +24,13 @@ Commands:
   remove               Remove integration (preserves roadmap.md)
   next [--json]        Select the next eligible ready roadmap item
   start <id> --change  Link an existing OpenSpec change and start an item
+  finish <id>          Mark an active item done once its change is archived
 
 Options:
   --root <path>        Project root (default: current directory)
   --tools <list>       Comma-separated: codex,pi,claude,cursor
   --change <name>      Existing OpenSpec change name (start only)
-  --json               Emit one JSON document (next and start only)`);
+  --json               Emit one JSON document (next, start, and finish only)`);
 }
 
 function assertOptions(command: string, values: Record<string, unknown>, allowed: string[]) {
@@ -105,6 +106,15 @@ async function main() {
     else console.log(result.changed
       ? `Started ${result.item?.id} with OpenSpec change ${values.change}.`
       : `${result.item?.id} is already active with OpenSpec change ${values.change}.`);
+  } else if (command === "finish") {
+    assertOptions(command, values, ["root", "json"]);
+    if (positionals.length !== 2) throw new Error("Usage: openroad finish <roadmap-id> [--json]");
+    await requireInstalled(root);
+    const result = await finishRoadmapItem(root, positionals[1]);
+    if (values.json) printJson(result);
+    else console.log(result.changed
+      ? `Finished ${result.item?.id} with archived OpenSpec change ${result.change?.name}.`
+      : `${result.item?.id} is already done.`);
   } else throw new Error(`Unknown command: ${command}`);
 }
 
@@ -113,12 +123,12 @@ main().catch(error => {
     const status: StatusDiagnostic[] = error instanceof WorkflowError
       ? error.status
       : [{ severity: "error", code: "command_failed", message: error instanceof Error ? error.message : String(error) }];
-    const start = process.argv.includes("start");
+    const mutation = process.argv.includes("start") || process.argv.includes("finish");
     printJson({
       schemaVersion: 1,
       root: requestedRoot(),
       item: null,
-      ...(start ? { change: null, changed: false } : {}),
+      ...(mutation ? { change: null, changed: false } : {}),
       status
     });
   } else console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);

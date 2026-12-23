@@ -83,16 +83,20 @@ export function eligibleReadyItems(items: RoadmapItem[]): RoadmapItem[] {
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
 }
 
-export function activateRoadmapItem(source: string, id: string, change: string): string {
+function itemBlock(source: string, id: string): { start: number; end: number; lines: string[]; masked: string[] } {
   const markdown = maskComments(source);
   const headings = [...markdown.matchAll(/^###\s+([A-Za-z][A-Za-z0-9_-]*-\d+)\s+[—-]\s+(.+)$/gm)];
   const index = headings.findIndex(match => match[1] === id);
   if (index < 0) throw new Error(`${id}: roadmap item not found`);
   const start = headings[index].index ?? 0;
   const end = headings[index + 1]?.index ?? source.length;
-  const block = source.slice(start, end);
-  const lines = block.match(/.*(?:\r?\n|$)/g)?.filter(Boolean) ?? [];
-  const defaultEnding = block.includes("\r\n") ? "\r\n" : "\n";
+  const split = (text: string) => text.slice(start, end).match(/.*(?:\r?\n|$)/g)?.filter(Boolean) ?? [];
+  return { start, end, lines: split(source), masked: split(markdown) };
+}
+
+export function activateRoadmapItem(source: string, id: string, change: string): string {
+  const { start, end, lines } = itemBlock(source, id);
+  const defaultEnding = source.slice(start, end).includes("\r\n") ? "\r\n" : "\n";
   const content = (line: string) => line.replace(/\r?\n$/, "");
   const ending = (line: string) => line.match(/\r?\n$/)?.[0] ?? defaultEnding;
 
@@ -105,5 +109,23 @@ export function activateRoadmapItem(source: string, id: string, change: string):
   const priorityIndex = lines.findIndex(line => /^\*\*Priority:\*\*/i.test(content(line)));
   if (priorityIndex < 0) throw new Error(`${id}: Priority field not found`);
   lines.splice(priorityIndex + 1, 0, `**Change:** ${change}${ending(lines[priorityIndex])}`);
+  return source.slice(0, start) + lines.join("") + source.slice(end);
+}
+
+export function finishRoadmapItem(source: string, id: string): string {
+  const { start, end, lines, masked } = itemBlock(source, id);
+  // Match against masked lines so commented-out fields are never edited.
+  const field = (name: string) => masked.findIndex(line =>
+    line.match(/^\*\*([^*]+):\*\*/)?.[1].trim().toLowerCase() === name);
+
+  const statusIndex = field("status");
+  if (statusIndex < 0) throw new Error(`${id}: Status field not found`);
+  lines[statusIndex] = lines[statusIndex].replace(/^(\*\*[^*]+:\*\*[ \t]*)active/, "$1done");
+
+  const workStateIndex = field("work state");
+  if (workStateIndex < 0) throw new Error(`${id}: Work state field not found`);
+  // Drop the field but keep any comment that shares its line.
+  const rest = lines[workStateIndex].slice(masked[workStateIndex].trimEnd().length);
+  lines[workStateIndex] = rest.trim() ? rest.trimStart() : "";
   return source.slice(0, start) + lines.join("") + source.slice(end);
 }

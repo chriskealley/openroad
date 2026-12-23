@@ -2,6 +2,16 @@
 
 All notable changes to OpenRoad are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Add `openroad finish <id> --json` to mark an active item done once its linked OpenSpec change is archived, with the same locking, retry, and JSON behavior as `start`.
+
+### Changed
+
+- Update the OpenRoad skill to finish items through the CLI instead of a manual edit.
+
 ## [0.2.0] - 2026-09-19
 
 ### Added

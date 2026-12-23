@@ -38,3 +38,12 @@ OpenRoad installs and safely manages discoverable skills for current Codex, Clau
 **Depends on:** RM-002
 
 `openroad next --json` deterministically selects eligible work and `openroad start <id> --change <name> --json` safely links an existing OpenSpec change using a stable machine-readable contract.
+
+### RM-006 — Add a command to finish roadmap items
+
+**Status:** done
+**Priority:** 40
+**Change:** add-finish-command
+**Depends on:** RM-003
+
+`openroad finish <id> --json` safely marks an active item done once its linked OpenSpec change is archived, so completing roadmap work no longer requires a manual Markdown edit.
