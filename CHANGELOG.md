@@ -12,6 +12,7 @@ All notable changes to OpenRoad are documented here.
 ### Fixed
 
 - Make `openroad doctor` fail when installed skills or config guidance are missing, or an active item links to a missing OpenSpec change. It now reports all problems in one run.
+- Explain how to clear a stale `.openroad.lock` when `openroad start` reports `roadmap_locked`, including the recorded PID and creation time, and document the recovery steps in the README.
 
 ## [0.2.0] - 2026-09-19
 

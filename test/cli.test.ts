@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -59,4 +59,44 @@ test("JSON failures use stdout only and exit non-zero", async () => {
   assert.equal(output.change, null);
   assert.equal(output.changed, false);
   assert.equal(output.status[0].code, "change_not_found");
+});
+
+test("start explains how to clear a crashed process's lock, and works once it is cleared", async () => {
+  const root = await makeInstalledProject();
+  await mkdir(join(root, "openspec/changes/selected-change"));
+  const lockPath = join(root, ".openroad.lock");
+  const crashed = spawnSync(process.execPath, ["-e", ""]);
+  const lock = JSON.stringify({ pid: crashed.pid, createdAt: "2026-01-02T03:04:05.000Z" }) + "\n";
+  await writeFile(lockPath, lock);
+
+  const blocked = cli(root, "start", "RM-004", "--change", "selected-change");
+  assert.equal(blocked.status, 1);
+  assert.equal(blocked.stdout, "");
+  assert.ok(blocked.stderr.includes(lockPath));
+  assert.ok(blocked.stderr.includes(`PID ${crashed.pid}, created 2026-01-02T03:04:05.000Z`));
+  assert.match(blocked.stderr, /on the machine or container that created the lock.*delete the lock file and retry/);
+  assert.equal(await readFile(lockPath, "utf8"), lock);
+
+  await rm(lockPath);
+  const recovered = cli(root, "start", "RM-004", "--change", "selected-change", "--json");
+  assert.equal(recovered.status, 0, recovered.stderr);
+  assert.equal(JSON.parse(recovered.stdout).changed, true);
+});
+
+test("start never removes a lock held by a live process", async () => {
+  const root = await makeInstalledProject();
+  await mkdir(join(root, "openspec/changes/selected-change"));
+  const lockPath = join(root, ".openroad.lock");
+  const lock = JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }) + "\n";
+  await writeFile(lockPath, lock);
+  const before = await readFile(join(root, "openspec/roadmap.md"), "utf8");
+
+  const result = cli(root, "start", "RM-004", "--change", "selected-change", "--json");
+  assert.equal(result.status, 1);
+  const [diagnostic] = JSON.parse(result.stdout).status;
+  assert.equal(diagnostic.code, "roadmap_locked");
+  assert.equal(diagnostic.target, lockPath);
+  assert.match(diagnostic.message, new RegExp(`PID ${process.pid},.*still running, wait and retry`));
+  assert.equal(await readFile(lockPath, "utf8"), lock);
+  assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), before);
 });
