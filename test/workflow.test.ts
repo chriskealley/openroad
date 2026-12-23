@@ -91,3 +91,11 @@ test("start refuses an existing mutation lock without changing the roadmap", asy
   });
   assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), before);
 });
+
+test("start rejects the reserved archive directory as a change", async () => {
+  const root = await makeProject();
+  await mkdir(join(root, "openspec/changes/archive"));
+  await assert.rejects(startRoadmapItem(root, "RM-004", "archive"), (error: unknown) =>
+    error instanceof WorkflowError && error.status[0].code === "invalid_change_name");
+  assert.equal(await readFile(join(root, "openspec/roadmap.md"), "utf8"), ROADMAP);
+});

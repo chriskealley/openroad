@@ -83,3 +83,42 @@ test("doctor reports installation and roadmap problems together", async () => {
   assert.match(result.stderr, /openspec\/config\.yaml: ENOENT/);
   assert.match(result.stderr, /Could not read openspec\/roadmap\.md/);
 });
+
+test("doctor rejects an active item linked to the reserved archive directory", async () => {
+  const root = await makeProject();
+  await mkdir(join(root, "openspec/changes/archive"));
+  await writeFile(join(root, "openspec/roadmap.md"), ACTIVE.replace("linked-change", "archive"));
+  const result = doctor(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /RM-001: active item is linked to invalid OpenSpec change archive\. The name archive is reserved/);
+});
+
+test("doctor asks for a manual repair exactly where update refuses the config", async () => {
+  const cases: [config: string, problem: string][] = [
+    ["rules:\n  proposal: text\n", "rules.proposal must be a sequence"],
+    ["rules:\n  proposal:\n", "rules.proposal must be a sequence"],
+    ["rules: text\n", "rules must be a mapping"],
+    ["rules:\n", "rules must be a mapping"],
+    ["operations:\n  archive: []\n", "operations.archive must be a mapping"],
+    ["context: [text]\n", "context must be a string"],
+    ["- text\n", "root must be a mapping"]
+  ];
+  for (const [config, problem] of cases) {
+    const root = await makeProject();
+    await writeFile(join(root, "openspec/config.yaml"), config);
+    const result = doctor(root);
+    assert.equal(result.status, 1);
+    assert.ok(result.stderr.includes(`openspec/config.yaml: ${problem}; correct it by hand`), `${config}${result.stderr}`);
+    const location = problem.split(" ")[0];
+    assert.ok(!result.stderr.includes(`missing from ${location}`), result.stderr);
+    await assert.rejects(install(root), config);
+  }
+});
+
+test("update repairs a config with an empty context and sequence", async () => {
+  const root = await makeProject();
+  await writeFile(join(root, "openspec/config.yaml"), "context:\nrules:\n  proposal: []\n");
+  assert.match(doctor(root).stderr, /guidance is missing from rules\.proposal; run `openroad update`/);
+  await install(root);
+  assert.equal(doctor(root).status, 0);
+});

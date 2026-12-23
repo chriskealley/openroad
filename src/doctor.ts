@@ -1,10 +1,10 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { missingGuidance } from "./config.js";
+import { checkGuidance } from "./config.js";
 import { expectedSkillFiles } from "./installer.js";
 import { parseRoadmap } from "./roadmap.js";
 import type { Manifest, RoadmapItem } from "./types.js";
-import { findChange } from "./workflow.js";
+import { changeNameProblem, findChange } from "./workflow.js";
 
 export interface Diagnosis {
   items: RoadmapItem[];
@@ -22,7 +22,11 @@ async function checkInstallation(root: string, manifest: Manifest): Promise<stri
     if (!await isFile(join(root, file))) problems.push(`${file}: installed skill is missing; run \`openroad update\``);
   }
   try {
-    for (const location of await missingGuidance(join(root, "openspec/config.yaml"))) {
+    const { missing, invalid } = await checkGuidance(join(root, "openspec/config.yaml"));
+    for (const problem of invalid) {
+      problems.push(`openspec/config.yaml: ${problem}; correct it by hand, then run \`openroad update\``);
+    }
+    for (const location of missing) {
       problems.push(`openspec/config.yaml: OpenRoad guidance is missing from ${location}; run \`openroad update\``);
     }
   } catch (error) {
@@ -40,7 +44,10 @@ async function checkRoadmap(root: string): Promise<{ items: RoadmapItem[]; error
   }
   const { items, errors } = parseRoadmap(source);
   for (const item of items) {
-    if (item.status === "active" && item.change && !await findChange(root, item.change)) {
+    if (item.status !== "active" || !item.change) continue;
+    const nameProblem = changeNameProblem(item.change);
+    if (nameProblem) errors.push(`${item.id}: active item is linked to invalid OpenSpec change ${item.change}. ${nameProblem}`);
+    else if (!await findChange(root, item.change)) {
       errors.push(`${item.id}: active item is linked to missing OpenSpec change ${item.change} (expected openspec/changes/${item.change})`);
     }
   }

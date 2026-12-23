@@ -60,8 +60,16 @@ export async function nextRoadmapItem(projectRoot: string): Promise<NextResult> 
   return { schemaVersion: 1, root, item: null, status };
 }
 
+// Explains why a name cannot identify an unarchived OpenSpec change, if it cannot.
+export function changeNameProblem(change: string): string | undefined {
+  if (!CHANGE_NAME.test(change)) return "Change names must use lowercase kebab-case.";
+  if (change === "archive") return "The name archive is reserved for completed changes.";
+  return undefined;
+}
+
 // Path of a local, unarchived OpenSpec change, or undefined when it does not exist.
 export async function findChange(root: string, change: string): Promise<string | undefined> {
+  if (changeNameProblem(change)) return undefined;
   const path = join(root, "openspec/changes", change);
   try {
     return (await stat(path)).isDirectory() ? path : undefined;
@@ -71,9 +79,8 @@ export async function findChange(root: string, change: string): Promise<string |
 }
 
 async function requireChange(root: string, change: string): Promise<string> {
-  if (!CHANGE_NAME.test(change)) {
-    throw failure("invalid_change_name", "Change names must use lowercase kebab-case.", change);
-  }
+  const nameProblem = changeNameProblem(change);
+  if (nameProblem) throw failure("invalid_change_name", nameProblem, change);
   const path = await findChange(root, change);
   if (!path) throw failure("change_not_found", `OpenSpec change does not exist: ${change}`, change);
   return path;

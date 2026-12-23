@@ -7,6 +7,7 @@ All notable changes to OpenRoad are documented here.
 ### Changed
 
 - Reject roadmap dependency cycles in `doctor`, `next`, and `start`.
+- Reject the reserved name `archive` as a change in `start`.
 
 ### Fixed
 
