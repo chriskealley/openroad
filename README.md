@@ -78,7 +78,7 @@ Lifecycle statuses are `planned`, `ready`, `active`, `done`, and `cancelled`. On
 
 ## Development
 
-The CLI is TypeScript compiled to ES modules. Node.js 22 or later is required to build and test; the repository has one runtime dependency (`yaml`) and no build tooling beyond `tsc`.
+The CLI is TypeScript compiled to ES modules. Developing this repository requires Node.js 22.20.0 or later, the minimum for its OpenSpec development dependency; the published CLI still supports Node.js 22 and later. The repository has one runtime dependency (`yaml`) and no build tooling beyond `tsc`.
 
 This repository uses OpenSpec for user-visible behavior and workflow changes. Start a change with the installed OpenSpec workflow, keep its artifacts under `openspec/changes/`, and archive it after implementation and validation. Small maintenance changes that do not alter behavior may remain lightweight.
 
@@ -95,7 +95,16 @@ npm test
 | `npm test` | Build, then run the suite with the Node test runner |
 | `npm run typecheck` | Type-check without emitting output |
 
-OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated OpenSpec workflow skills live in `.agents/skills/`, which Codex and Pi read directly; `.claude/skills/` holds symlinks to them. Refresh them with `openspec update` after upgrading OpenSpec. On Windows, clone with `git clone -c core.symlinks=true` and Developer Mode enabled, or run `openspec update` to replace the links with copies.
+OpenSpec project context and artifact rules live in `openspec/config.yaml`. Generated OpenSpec workflow skills live in `.agents/skills/`, which Codex and Pi read directly; `.claude/skills/` holds symlinks to them. Refresh them with `openspec update` after upgrading OpenSpec.
+
+On Windows, Claude reads the skills through those symlinks, so enable Developer Mode and clone with `git clone -c core.symlinks=true`. If you can't use symlinks, Git checks each one out as a small text file. Don't rely on `openspec update` to repair these, because its fallback can copy `SKILL.md` without the `references/` files that some skills need. Replace them with the complete folders instead, from PowerShell in the repository root:
+
+```powershell
+Remove-Item .claude/skills/openspec* -Recurse -Force
+Copy-Item .agents/skills/openspec* .claude/skills/ -Recurse
+```
+
+Repeat this after each `openspec update`, and don't commit the copies.
 
 Sources live in [src/](src/); `cli.ts` handles argument parsing, `installer.ts` manages the managed-file lifecycle and `.openroad.json` manifest, `config.ts` merges and removes the OpenSpec `config.yaml` guidance, and `roadmap.ts` parses and validates `roadmap.md`. The roadmap template shipped to new projects is [templates/roadmap.md](templates/roadmap.md), and the agent skills are in [skills/](skills/).
 
